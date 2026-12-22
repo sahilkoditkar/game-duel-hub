@@ -24,8 +24,6 @@ class Battleship extends BaseGame {
         this.scores = [0, 0]; // Ships sunk
     }
 
-    // ... (methods skipped, targeting makeMove below)
-
     makeMove(playerIndex, move) {
         // move: { row, col }
         if (this.isGameOver) return { valid: false, message: 'Game is over' };
@@ -49,6 +47,7 @@ class Battleship extends BaseGame {
             oppGrid[row][col] = 2; // Miss
         }
 
+        this.lastShot = { row, col, hit, by: playerIndex };
         this.checkWin();
 
         // Streak Mechanic:
@@ -163,8 +162,10 @@ class Battleship extends BaseGame {
     getStateForPlayer(playerIndex) {
         return {
             grids: this.grids.map((grid, i) => (
-                i === playerIndex ? grid : this.hideShips(grid)
+                i === playerIndex || this.isGameOver ? grid : this.hideShips(grid)
             )),
+            lastShot: this.lastShot || null,
+            afloat: this.grids.map(g => g.flat().filter(c => c === 1).length),
             activePlayerIndex: this.activePlayerIndex,
             isGameOver: this.isGameOver,
             winner: this.winner

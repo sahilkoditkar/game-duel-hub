@@ -1,112 +1,29 @@
-function initTicTacToe(socket, container, roomId, playerIndex, initialState) {
-    const oldStyle = document.getElementById('tictactoe-styles');
-    if (oldStyle) oldStyle.remove();
-
-    const style = document.createElement('style');
-    style.id = 'tictactoe-styles';
-    style.innerHTML = `
-        .ttt-board {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin: 20px auto;
-            max-width: 350px;
-            width: 100%;
-        }
-        .ttt-cell {
-            aspect-ratio: 1;
-            background: #333;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: clamp(2rem, 5vw, 3rem);
-            cursor: pointer;
-            border-radius: 8px;
-            user-select: none;
-            touch-action: manipulation;
-            transition: background 0.15s, transform 0.15s;
-        }
-        .ttt-cell:active {
-            transform: scale(0.95);
-        }
-        @media (hover: hover) {
-            .ttt-cell:hover {
-                background: #444;
-            }
-        }
-        @media (hover: none) {
-            .ttt-cell:active {
-                background: #444;
-            }
-        }
-    `;
-    document.head.appendChild(style);
-
-    container.innerHTML = `
-        <h3 id="game-status">Game Started</h3>
-        <div class="ttt-board" id="board"></div>
-    `;
-
-    const boardEl = document.getElementById('board');
-    const statusEl = document.getElementById('game-status');
-    let myPlayerIndex = playerIndex;
-    let lastState = initialState || null;
-    console.log('Initialized as player ' + myPlayerIndex);
-
-    // Create cells
-    for (let i = 0; i < 9; i++) {
-        const cell = document.createElement('div');
-        cell.className = 'ttt-cell';
-        cell.dataset.index = i;
-        cell.addEventListener('click', () => {
-            if (!canAct(lastState, myPlayerIndex)) return;
-            if (lastState && lastState.gameState && lastState.gameState.board[i]) return;
-            socket.emit('make_move', { roomId, move: { index: i } });
-        });
-        boardEl.appendChild(cell);
-    }
-
-    // CLEANUP OLD LISTENERS FIRST to prevent duplicates
-    socket.off('game_state');
-    socket.off('invalid_move');
-
-    // Add new listeners
-    socket.on('game_state', (data) => {
-        render(data);
-    });
-
-    socket.on('invalid_move', (msg) => {
-        if (typeof showToast === 'function') showToast(msg);
-        else alert(msg);
-    });
-
-    if (initialState) {
-        render(initialState);
-    }
-
-    function render(state) {
-        lastState = state;
-        const { gameState, activePlayerIndex, isGameOver, winner } = state;
-        const board = gameState.board;
-
-        // Update board
-        board.forEach((symbol, i) => {
-            const cell = boardEl.children[i];
-            cell.textContent = symbol || '';
-        });
-
-        // Update Status
-        if (isGameOver) {
-            if (winner === 'draw') {
-                statusEl.textContent = "It's a Draw!";
-                showStatus("It's a Draw!");
-            } else {
-                const msg = winner === myPlayerIndex ? "You Won!" : "You Lost!";
-                statusEl.textContent = msg;
-                showStatus(msg);
-            }
-        } else {
-            statusEl.textContent = activePlayerIndex === myPlayerIndex ? "Your Turn" : "Opponent's Turn";
-        }
-    }
+function initTicTacToe(root, ctx) {
+    const { h, s, grid, cell } = Kit;
+    const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+    const NAMES = ['top left', 'top middle', 'top right', 'middle left', 'centre', 'middle right', 'bottom left', 'bottom middle', 'bottom right'];
+    const board = grid({ rows: 3, cols: 3, label: 'Tic-Tac-Toe board', cls: 'ttt sq', onpick: (r, c, i) => ctx.send({ index: i }) });
+    root.append(board.el);
+    const mark = (symbol) => s('svg', { viewBox: '0 0 40 40', class: `mark ${symbol === 'X' ? 'c0' : 'c1'}`, 'aria-hidden': 'true' },
+        symbol === 'X' ? s('path', { d: 'M10 10l20 20M30 10L10 30', pathLength: 1 }) : s('circle', { cx: 20, cy: 20, r: 11, pathLength: 1 }));
+    return {
+        render(state) {
+            const { board: cells, symbols } = state.gameState;
+            const line = LINES.find(([a, b, c]) => cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) || [];
+            const live = !state.isGameOver && state.activePlayerIndex === ctx.me;
+            board.cells.forEach((el, i) => {
+                const symbol = cells[i];
+                if (symbol && !el.firstChild) {
+                    el.append(mark(symbol));
+                    ctx.sound('place');
+                }
+                cell(el, {
+                    cls: line.includes(i) ? 'win' : line.length ? 'dim' : null, on: live && !symbol,
+                    label: `${NAMES[i]}, ${symbol ? ctx.who(symbols.indexOf(symbol)) : 'empty'}`
+                });
+            });
+        },
+        status: (state) => (state.activePlayerIndex === ctx.me ? `Your turn. You are ${state.gameState.symbols[ctx.me]}` : null),
+        summary: (state) => (state.winner === 'draw' ? 'The board is full with no line of three.' : 'Three in a row.')
+    };
 }

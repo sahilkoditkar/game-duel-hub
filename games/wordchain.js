@@ -1,4 +1,5 @@
 const BaseGame = require('./base-game');
+const { inDictionary } = require('./data/dictionary');
 
 // Compact word list for word chain game
 const WORDS = new Set([
@@ -28,7 +29,7 @@ const WORDS = new Set([
     'note','noun','nude','odds','okay','once','only','onto','open','oral','ours','oust','over','oven','pace','pack','page','paid','pain','pair',
     'pale','palm','pane','park','part','pass','past','path','peak','peel','peer','pile','pine','pink','pipe','plan','play','plea','plot','ploy',
     'plug','plus','poem','poet','pole','poll','polo','pond','pool','poor','pope','pork','port','pose','post','pour','pray','prey','prop','pull',
-    'pulp','pump','pure','push','quit','quiz','race','rack','rage','raid','rail','rain','rank','rape','rare','rash','rate','read','real','rear',
+    'pulp','pump','pure','push','quit','quiz','race','rack','rage','raid','rail','rain','rank','rare','rash','rate','read','real','rear',
     'reef','rein','rely','rent','rest','rice','rich','ride','rift','ring','riot','rise','risk','road','roam','rock','rode','role','roll','roof',
     'room','root','rope','rose','ruin','rule','rush','ruth','sack','safe','sage','said','sail','sake','sale','salt','same','sand','sane','sang',
     'save','seal','seam','seat','seed','seek','seem','seen','self','sell','send','sent','sept','shed','ship','shop','shot','show','shut','sick',
@@ -50,7 +51,7 @@ const WORDS = new Set([
     'booth','bound','brain','brand','brave','bread','break','breed','brick','bride','brief','bring','broad','broke','brook','brown','brush',
     'build','bunch','burst','buyer','cabin','cable','candy','cargo','carry','catch','cause','cease','chain','chair','chalk','chant','chaos',
     'charm','chart','chase','cheap','check','cheek','cheer','chess','chest','chief','child','chill','china','chunk','civic','civil','claim',
-    'clash','class','clean','clear','clerk','click','cliff','climb','cling','climb','clock','clone','close','cloth','cloud','clown','coach',
+    'clash','class','clean','clear','clerk','click','cliff','climb','cling','clock','clone','close','cloth','cloud','clown','coach',
     'coast','color','comet','comic','coral','count','court','cover','crack','craft','crane','crash','crawl','crazy','cream','creek','crest',
     'crime','crisp','cross','crowd','crown','cruel','crush','curve','cycle','dairy','dance','debut','decay','decor','decoy','delay','delta',
     'dense','depth','derby','devil','diary','dirty','donor','doubt','dough','draft','drain','drake','drama','drank','drape','drawn','dream',
@@ -70,7 +71,7 @@ const WORDS = new Set([
     'naval','nerve','never','night','noble','noise','north','noted','novel','nurse','occur','ocean','offer','often','olive','onset','opera',
     'orbit','order','other','outer','owned','owner','oxide','paint','panel','panic','paper','patch','pause','peace','pearl','penny','perch',
     'phase','phone','photo','piano','pilot','pitch','pixel','pizza','place','plain','plane','plant','plate','plaza','plead','pluck','plumb',
-    'plume','plump','plunge','point','polar','posed','pound','power','press','price','pride','prime','print','prior','prize','probe','prone',
+    'plume','plump','point','polar','posed','pound','power','press','price','pride','prime','print','prior','prize','probe','prone',
     'proof','proud','prove','psalm','pulse','punch','pupil','purse','queen','quest','queue','quick','quiet','quota','quote','radar','radio',
     'raise','rally','ranch','range','rapid','reach','react','ready','realm','rebel','refer','reign','relax','relay','renal','renew','reply',
     'rifle','right','rigid','rival','river','robin','robot','rocky','rouge','rough','round','route','royal','ruler','rural','sadly','saint',
@@ -114,7 +115,9 @@ const WORDS = new Set([
 ]);
 
 const MIN_LENGTH = 3;
-const MAX_LENGTH = Math.max(...[...WORDS].map(w => w.length));
+const MAX_LENGTH = 15;
+
+const isWord = (w) => WORDS.has(w) || inDictionary(w);
 
 // Index words by first letter so we can tell when a letter has run dry.
 const WORDS_BY_FIRST = new Map();
@@ -230,7 +233,7 @@ class WordChain extends BaseGame {
             return { valid: false, message: `Word too short (min ${MIN_LENGTH} letters)` };
         }
         if (cleanWord.length > MAX_LENGTH) {
-            return { valid: false, message: `Word too long (max ${MAX_LENGTH} letters in our list)` };
+            return { valid: false, message: `Word too long (max ${MAX_LENGTH} letters)` };
         }
 
         if (this.gameState.lastLetter && cleanWord[0] !== this.gameState.lastLetter) {
@@ -241,8 +244,8 @@ class WordChain extends BaseGame {
             return { valid: false, message: "Word already used" };
         }
 
-        if (!WORDS.has(cleanWord)) {
-            return { valid: false, message: `'${cleanWord}' is not in our word list (${MIN_LENGTH}-${MAX_LENGTH} letter common words)` };
+        if (!isWord(cleanWord)) {
+            return { valid: false, message: `'${cleanWord}' is not in our word list` };
         }
 
         // Valid move
@@ -285,3 +288,5 @@ class WordChain extends BaseGame {
 
 module.exports = WordChain;
 module.exports.WORDS = WORDS;
+module.exports.WORDS_BY_FIRST = WORDS_BY_FIRST;
+module.exports.isWord = isWord;

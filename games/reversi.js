@@ -33,6 +33,7 @@ class Reversi extends BaseGame {
         }
 
         // Place piece and flip
+        this.lastMove = { row, col, player: playerIndex };
         this.gameState.board[row][col] = playerIndex;
         for (const [fr, fc] of flips) {
             this.gameState.board[fr][fc] = playerIndex;
@@ -115,6 +116,7 @@ class Reversi extends BaseGame {
         return {
             board: this.gameState.board.map(row => [...row]),
             validMoves,
+            lastMove: this.lastMove || null,
             activePlayerIndex: this.activePlayerIndex,
             isGameOver: this.isGameOver,
             winner: this.winner,

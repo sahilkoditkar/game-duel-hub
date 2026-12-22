@@ -41,6 +41,8 @@ class ConnectFour extends BaseGame {
         const symbol = this.gameState.symbols[playerIndex];
         this.gameState.board[row][col] = symbol;
 
+        this.lastMove = { row, col, player: playerIndex };
+
         if (this.checkWin(row, col, symbol)) {
             this.isGameOver = true;
             this.winner = playerIndex;
@@ -94,6 +96,7 @@ class ConnectFour extends BaseGame {
         return {
             board: this.gameState.board,
             symbols: this.gameState.symbols,
+            lastMove: this.lastMove || null,
             activePlayerIndex: this.activePlayerIndex,
             isGameOver: this.isGameOver,
             winner: this.winner

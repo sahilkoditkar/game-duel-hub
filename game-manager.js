@@ -1,4 +1,5 @@
-const { v4: uuidv4 } = require('uuid');
+const { roomCode, token: newToken } = require('./lib/ids');
+const { BotPlayer, LEVELS: BOT_LEVELS } = require('./lib/bot-player');
 
 // Game registry is derived from the shared catalog (public/js/catalog.js), which the
 // browser also loads to build the lobby. Add new games there.
@@ -9,14 +10,21 @@ for (const game of CATALOG.GAMES) {
 }
 
 // How long a disconnected player keeps their seat before the room gives up on them.
-const RECONNECT_GRACE_MS = 60 * 1000;
+const RECONNECT_GRACE_MS = 120 * 1000; // long enough to take a phone call
+const WAITING_GRACE_FACTOR = 5;
 // If a client never reports ready (old cached script, etc.), start timed games anyway.
 const READY_FALLBACK_MS = 5000;
 
+// Rooms nobody has touched for this long are closed.
+const IDLE_ROOM_MS = 45 * 60 * 1000;
+const MAX_ROOMS = 5000;
+const REACTIONS = 6;
+
 function sanitizeName(name, fallback) {
     if (typeof name !== 'string') return fallback;
-    const trimmed = name.trim().slice(0, 16);
-    return trimmed || fallback;
+    // Drop control, format and bidi-override characters that could garble the other player's screen.
+    const cleaned = [...name.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim()].slice(0, 16).join('').trim();
+    return cleaned || fallback;
 }
 
 function isPlainObject(value) {
@@ -30,6 +38,51 @@ class GameManager {
         this.socketRoom = new Map(); // socket.id -> roomId
         this.graceMs = options.graceMs !== undefined ? options.graceMs : RECONNECT_GRACE_MS;
         this.readyFallbackMs = options.readyFallbackMs !== undefined ? options.readyFallbackMs : READY_FALLBACK_MS;
+        this.idleMs = options.idleMs !== undefined ? options.idleMs : IDLE_ROOM_MS;
+        this.maxRooms = options.maxRooms !== undefined ? options.maxRooms : MAX_ROOMS;
+        this.botSpeed = options.botSpeed !== undefined ? options.botSpeed : 1;
+        this.log = options.log || (() => {});
+        this.sweeper = null;
+    }
+
+    startSweeper(intervalMs = 60 * 1000) {
+        this.stop();
+        this.sweeper = setInterval(() => this.sweepIdleRooms(), intervalMs);
+        if (this.sweeper.unref) this.sweeper.unref();
+    }
+
+    stop() {
+        if (this.sweeper) clearInterval(this.sweeper);
+        this.sweeper = null;
+    }
+
+    sweepIdleRooms(now = Date.now()) {
+        for (const [roomId, room] of this.rooms) {
+            if (now - (room.lastActive || 0) < this.idleMs) continue;
+            this.io.to(roomId).emit('room_closed', 'This room was closed after a long break');
+            this.destroyRoom(roomId);
+        }
+    }
+
+    // Tear a room down completely: timers, bots, socket mappings.
+    destroyRoom(roomId) {
+        const room = this.rooms.get(roomId);
+        if (!room) return;
+        room.players.forEach((p, i) => {
+            this.clearGrace(room, i);
+            this.socketRoom.delete(p.id);
+            if (p.isBot) p.stop();
+            if (typeof p.leave === 'function') p.leave(roomId);
+        });
+        if (room.readyFallback) clearTimeout(room.readyFallback);
+        if (room.game && typeof room.game.cleanup === 'function') room.game.cleanup();
+        room.game = null;
+        this.rooms.delete(roomId);
+        this.log('debug', 'room destroyed', { roomId });
+    }
+
+    bots(room) {
+        return room.players.map((p) => (p.isBot ? p.level : null));
     }
 
     findRoomIdForSocket(socket) {
@@ -50,24 +103,56 @@ class GameManager {
             this.socketRoom.delete(socket.id);
             return;
         }
-        this.removePlayer(existing, index);
+        this.removePlayer(existing, index, 'left');
     }
 
-    createRoom(socket, gameType, playerName) {
+    leaveRoom(socket) {
+        this.leaveCurrentRoom(socket);
+        socket.emit('left_room');
+    }
+
+    // Join someone already waiting for this game, or open a public room and wait.
+    quickMatch(socket, gameType, playerName) {
+        if (!GAME_REGISTRY[gameType]) {
+            socket.emit('error', 'Unknown game type');
+            return;
+        }
+        for (const [roomId, room] of this.rooms) {
+            if (room.public && room.type === gameType && room.players.length === 1
+                && !room.disconnected[0] && room.players[0] !== socket) {
+                this.joinRoom(socket, roomId, playerName);
+                return;
+            }
+        }
+        this.createRoom(socket, gameType, playerName, { public: true });
+    }
+
+    // options.bot: 'easy' | 'normal' | 'hard' seats a computer player and starts at once.
+    createRoom(socket, gameType, playerName, options = {}) {
         if (!GAME_REGISTRY[gameType]) {
             socket.emit('error', 'Unknown game type');
             return;
         }
 
+        if (options.bot !== undefined && !BOT_LEVELS.includes(options.bot)) {
+            socket.emit('error', 'Unknown difficulty');
+            return;
+        }
+
         this.leaveCurrentRoom(socket);
+
+        if (this.rooms.size >= this.maxRooms) {
+            socket.emit('error', 'The server is full right now, please try again in a minute');
+            return;
+        }
 
         let roomId;
         do {
-            roomId = uuidv4().substring(0, 6).toUpperCase();
+            roomId = roomCode();
         } while (this.rooms.has(roomId));
 
         const name = sanitizeName(playerName, 'Player 1');
-        const token = uuidv4();
+        const token = newToken();
 
         this.rooms.set(roomId, {
             players: [socket],
@@ -83,12 +168,20 @@ class GameManager {
             playAgain: [false, false],
             lastStarterIndex: null,
             lastMakerIndex: null,
-            usedWords: []
+            usedWords: [],
+            public: Boolean(options.public),
+            proposal: null,
+            lastActive: Date.now()
         });
         this.socketRoom.set(socket.id, roomId);
         socket.join(roomId);
-        socket.emit('room_created', { roomId, gameType, playerIndex: 0, names: [name, 'Player 2'], token });
-        console.log(`Room ${roomId} created by ${socket.id} for ${gameType}`);
+        socket.emit('room_created', { roomId, gameType, playerIndex: 0, names: [name, 'Player 2'], token, public: Boolean(options.public) });
+        this.log('debug', 'room created', { roomId, gameType });
+
+        if (options.bot) {
+            const bot = new BotPlayer(this, roomId, options.bot, { speed: this.botSpeed });
+            this.joinRoom(bot, roomId, bot.name);
+        }
     }
 
     joinRoom(socket, roomId, playerName) {
@@ -120,7 +213,7 @@ class GameManager {
 
         this.leaveCurrentRoom(socket);
 
-        const token = uuidv4();
+        const token = newToken();
         room.names[1] = sanitizeName(playerName, 'Player 2');
         room.players.push(socket);
         room.tokens[1] = token;
@@ -131,10 +224,9 @@ class GameManager {
         room.status = 'ready';
         room.playAgain = [false, false];
 
-        this.io.to(roomId).emit('player_joined', {
-            playerId: socket.id,
-            names: room.names
-        });
+        room.lastActive = Date.now();
+
+        this.io.to(roomId).emit('player_joined', { names: room.names });
 
         socket.emit('room_joined', {
             roomId,
@@ -144,9 +236,17 @@ class GameManager {
             token
         });
 
-        console.log(`User ${socket.id} joined room ${roomId}`);
+        this.log('debug', 'player joined', { roomId });
 
         this.startGame(roomId, 0);
+
+        // The host may be mid-reconnect: say so instead of letting the board look stuck.
+        if (room.disconnected[0]) {
+            if (room.game && typeof room.game.pause === 'function') room.game.pause();
+            socket.emit('opponent_disconnected', {
+                playerIndex: 0, names: room.names, graceSeconds: Math.round(this.graceMs / 1000)
+            });
+        }
     }
 
     // A client that lost its connection comes back with the token it was given.
@@ -179,6 +279,7 @@ class GameManager {
         room.disconnected[index] = false;
         this.socketRoom.set(socket.id, roomId);
         socket.join(roomId);
+        room.lastActive = Date.now();
 
         socket.emit('room_rejoined', {
             roomId,
@@ -196,6 +297,7 @@ class GameManager {
                 playerIndex: index,
                 gameType: room.type,
                 names: room.names,
+                bots: this.bots(room),
                 initialState: room.game.getStateForPlayer(index),
                 resumed: true
             });
@@ -210,14 +312,20 @@ class GameManager {
             if (i !== index) p.emit('opponent_reconnected', { playerIndex: index, names: room.names });
         });
 
-        console.log(`User ${socket.id} rejoined room ${roomId} as player ${index}`);
+        const other = room.players[1 - index];
+        if (other && !other.isBot && room.disconnected[1 - index]) {
+            socket.emit('opponent_disconnected', {
+                playerIndex: 1 - index, names: room.names, graceSeconds: Math.round(this.graceMs / 1000)
+            });
+        }
+        this.log('debug', 'player rejoined', { roomId, index });
     }
 
     startGame(roomId, startingPlayerIndex = 0) {
         const room = this.rooms.get(roomId);
         if (!room || room.players.length !== 2) return;
 
-        console.log(`Starting game in room ${roomId} (Type: ${room.type})`);
+        this.log('debug', 'game starting', { roomId, type: room.type });
 
         if (room.game && typeof room.game.cleanup === 'function') {
             room.game.cleanup();
@@ -229,12 +337,13 @@ class GameManager {
 
         room.lastStarterIndex = startingPlayerIndex;
         room.playAgain = [false, false];
-        room.ready = [false, false];
+        room.ready = room.players.map((p) => Boolean(p.isBot));
+        room.proposal = null;
         room.status = 'playing';
 
         const entry = GAME_REGISTRY[room.type];
         if (!entry) {
-            console.error('Unknown game type:', room.type);
+            this.log('error', 'unknown game type', { type: room.type });
             return;
         }
 
@@ -252,6 +361,8 @@ class GameManager {
         } else {
             room.game = new GameClass(roomId, room.players, startingPlayerIndex);
         }
+        // Checks that only make sense against real clients (e.g. superhuman typing speed).
+        room.game.strict = true;
 
         room.game.onGameOver = () => {
             if (room.game.winner !== 'draw' && room.game.winner !== null) {
@@ -266,6 +377,7 @@ class GameManager {
                 playerIndex: index,
                 gameType: room.type,
                 names: room.names,
+                bots: this.bots(room),
                 initialState: room.game.getStateForPlayer(index)
             });
         });
@@ -326,11 +438,12 @@ class GameManager {
             return;
         }
 
+        room.lastActive = Date.now();
         let result;
         try {
             result = room.game.makeMove(playerIndex, move);
         } catch (err) {
-            console.error(`Move error in room ${roomId} (${room.type}):`, err);
+            this.log('error', 'move failed', { roomId, type: room.type, err: String(err && err.stack || err) });
             result = { valid: false, message: 'Invalid move' };
         }
         if (!result || !result.valid) {
@@ -351,6 +464,8 @@ class GameManager {
 
         if (!room.playAgain) room.playAgain = [false, false];
         room.playAgain[playerIndex] = true;
+        room.players.forEach((p, i) => { if (p.isBot) room.playAgain[i] = true; });
+        room.lastActive = Date.now();
 
         this.io.to(roomId).emit('play_again_status', {
             ready: room.playAgain,
@@ -361,8 +476,65 @@ class GameManager {
             return;
         }
 
-        console.log(`Restarting game in room ${roomId}`);
         this.startGame(roomId, this.nextStarter(room));
+    }
+
+    // Two players who enjoyed one game can switch to another without a new room code.
+    proposeGame(socket, gameType) {
+        const roomId = this.findRoomIdForSocket(socket);
+        const room = this.rooms.get(roomId);
+        if (!room || room.players.length !== 2) return;
+        if (!GAME_REGISTRY[gameType]) {
+            socket.emit('error', 'Unknown game type');
+            return;
+        }
+        if (room.game && !room.game.isGameOver) {
+            socket.emit('error', 'Finish this game first');
+            return;
+        }
+        const by = room.players.indexOf(socket);
+        const other = room.players[1 - by];
+        room.lastActive = Date.now();
+        // A computer always agrees; so does a player who already suggested the same game.
+        const agreed = other.isBot
+            || (room.proposal && room.proposal.by !== by && room.proposal.gameType === gameType);
+        if (agreed) {
+            this.switchGame(roomId, gameType);
+            return;
+        }
+        room.proposal = { by, gameType };
+        socket.emit('proposal_sent', { gameType });
+        other.emit('game_proposed', { gameType, names: room.names });
+    }
+
+    answerProposal(socket, accept) {
+        const roomId = this.findRoomIdForSocket(socket);
+        const room = this.rooms.get(roomId);
+        if (!room || !room.proposal) return;
+        const index = room.players.indexOf(socket);
+        if (index === -1 || index === room.proposal.by) return;
+        const { by, gameType } = room.proposal;
+        room.proposal = null;
+        if (accept) this.switchGame(roomId, gameType);
+        else if (room.players[by]) room.players[by].emit('proposal_declined', { gameType });
+    }
+
+    switchGame(roomId, gameType) {
+        const room = this.rooms.get(roomId);
+        const starter = this.nextStarter(room);
+        room.type = gameType;
+        room.lastMakerIndex = null;
+        this.startGame(roomId, starter);
+    }
+
+    // Preset reactions only: no free text means nothing to moderate.
+    react(socket, id) {
+        if (!Number.isInteger(id) || id < 0 || id >= REACTIONS) return;
+        const roomId = this.findRoomIdForSocket(socket);
+        const room = this.rooms.get(roomId);
+        if (!room) return;
+        const from = room.players.indexOf(socket);
+        room.players.forEach((p) => p.emit('reaction', { from, id }));
     }
 
     // The loser of the last game moves first; on a draw the start alternates.
@@ -397,7 +569,7 @@ class GameManager {
             if (index === -1) continue;
 
             if (this.graceMs <= 0) {
-                this.removePlayer(roomId, index);
+                this.removePlayer(roomId, index, 'timeout');
                 return;
             }
 
@@ -417,25 +589,38 @@ class GameManager {
             });
 
             this.clearGrace(room, index);
+            // A host alone in a room is probably in a chat app sending the invite, and phones
+            // drop the socket the moment the browser goes to the background. Wait much longer.
+            const wait = room.players.length === 1 ? this.graceMs * WAITING_GRACE_FACTOR : this.graceMs;
             room.graceTimers[index] = setTimeout(() => {
                 room.graceTimers[index] = null;
                 // Only remove if this very socket still holds the seat (a rejoin replaces it).
                 if (room.players[index] === socket) {
-                    this.removePlayer(roomId, index);
+                    this.removePlayer(roomId, index, 'timeout');
                 }
-            }, this.graceMs);
+            }, wait);
             return;
         }
     }
 
     // Permanently free a seat. The remaining player (if any) becomes player 0 and keeps
     // their own name and score; the room becomes joinable again with the same code.
-    removePlayer(roomId, index) {
+    removePlayer(roomId, index, reason = 'left') {
         const room = this.rooms.get(roomId);
         if (!room) return;
         const socket = room.players[index];
         if (!socket) return;
 
+        // Nobody human left behind: close the room instead of leaving a bot waiting forever.
+        if (room.players.every((p, i) => i === index || p.isBot)) {
+            this.destroyRoom(roomId);
+            return;
+        }
+
+        // The other player may be mid-reconnect: keep their grace timer pointing at their new seat.
+        const other = room.players[1 - index];
+        const otherAway = Boolean(other && room.disconnected[1 - index]);
+        this.clearGrace(room, 1 - index);
         this.clearGrace(room, index);
         this.socketRoom.delete(socket.id);
         if (typeof socket.leave === 'function') socket.leave(roomId);
@@ -447,9 +632,16 @@ class GameManager {
         const hasRemaining = room.players.length > 0;
         room.names = [hasRemaining ? room.names[0] : 'Player 1', 'Player 2'];
         room.scores = [hasRemaining ? room.scores[0] : 0, 0];
-        room.disconnected = [false, false];
+        room.disconnected = [otherAway, false];
         room.graceTimers = [null, null];
         room.ready = [false, false];
+        room.proposal = null;
+        if (otherAway) {
+            room.graceTimers[0] = setTimeout(() => {
+                room.graceTimers[0] = null;
+                if (room.players[0] === other) this.removePlayer(roomId, 0, 'timeout');
+            }, this.graceMs);
+        }
 
         if (room.game && typeof room.game.cleanup === 'function') {
             room.game.cleanup();
@@ -466,18 +658,15 @@ class GameManager {
 
         room.players.forEach((p, i) => {
             p.emit('player_left', {
-                playerId: socket.id,
                 playerIndex: index,
                 yourIndex: i,
+                reason,
                 names: room.names,
                 scores: room.scores
             });
         });
 
-        if (room.players.length === 0) {
-            this.rooms.delete(roomId);
-        }
-        console.log(`Player ${socket.id} removed from room ${roomId}`);
+        this.log('debug', 'player removed', { roomId, reason });
     }
 }
 

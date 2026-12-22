@@ -1,8 +1,9 @@
 const BaseGame = require('./base-game');
-const { WORDS } = require('./wordchain');
+const { WORDS, isWord } = require('./wordchain');
 
 const WORD_LENGTH = 5;
 const MAX_GUESSES = 6;
+// Any real word may be guessed, but the secret always comes from the common-word list.
 const FIVE_LETTER_WORDS = [...WORDS].filter(w => w.length === WORD_LENGTH);
 
 // Wordle-style per-position feedback: 2 = right spot, 1 = in the word elsewhere, 0 = absent.
@@ -65,7 +66,7 @@ class Wordle extends BaseGame {
         if (!/^[a-z]{5}$/.test(word)) {
             return { valid: false, message: 'Word must be 5 letters' };
         }
-        if (!WORDS.has(word)) {
+        if (!isWord(word)) {
             return { valid: false, message: 'Not in word list' };
         }
         if (this.solved[playerIndex]) {

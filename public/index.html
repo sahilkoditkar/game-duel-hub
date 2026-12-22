@@ -1,93 +1,107 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Game Hub</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<title>Game Hub</title>
+<meta name="description" content="26 two-player games in your browser. Play a friend, a stranger or the computer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#FFCB2E" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2B2760" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Game Hub">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/app.css">
+<script src="/js/theme.js"></script>
+<script defer src="/js/vendor/socket.io.js"></script>
+<script defer src="/js/site.js"></script>
 </head>
+<body data-view="lobby">
+<a class="skip" href="#games">Skip to the games</a>
+<p id="net" class="net" role="status" hidden></p>
 
-<body>
-    <div class="container">
-        <header>
-            <a href="/">
-                <h1>Game Hub</h1>
-            </a>
-            <p>Two-player games in the browser</p>
-        </header>
-
-        <main id="lobby-view">
-            <div class="card">
-                <h2>Your name</h2>
-                <div class="form-group">
-                    <label for="player-name-input">Shown on the scoreboard</label>
-                    <input type="text" id="player-name-input" placeholder="Player" maxlength="16" autocomplete="nickname">
-                </div>
+<main id="lobby">
+  <section class="hero">
+    <header class="bar">
+      <a class="logo" href="/" aria-label="Game Hub"><img src="/img/icon.svg" alt="" width="34" height="34"><span>Game Hub</span></a>
+      <div class="bar-tools">
+        <button type="button" class="name-chip" id="edit-name"><span class="name-dot" aria-hidden="true"></span><span id="name-label">Add name</span></button>
+        <button type="button" class="icon-button" data-toggle="mute"></button>
+        <button type="button" class="icon-button" data-toggle="theme"></button>
+      </div>
+    </header>
+    <div class="hero-body">
+      <div class="hero-copy">
+        <h1>26 games for two players</h1>
+        <p>Send a friend a link, get matched with someone, or play the computer. No account needed.</p>
+        <div class="hero-actions">
+          <form id="join-form" class="join" novalidate>
+            <label for="join-code">Got a room code?</label>
+            <div class="join-row">
+              <input id="join-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="ABC234" aria-describedby="join-error">
+              <button class="button ink" type="submit">Join</button>
             </div>
-
-            <div class="card">
-                <h2>Create Room</h2>
-                <div class="form-group">
-                    <label>Pick a category</label>
-                    <div id="category-tabs" class="category-tabs" role="tablist"></div>
-                </div>
-                <div class="form-group">
-                    <label id="games-label">Choose a game</label>
-                    <div id="game-grid" class="game-grid" role="listbox" aria-labelledby="games-label"></div>
-                </div>
-                <div id="selected-game" class="selected-game"></div>
-                <button id="create-btn" class="btn primary" disabled>Create Room</button>
-            </div>
-
-            <div class="card">
-                <h2>Join Room</h2>
-                <div class="form-group">
-                    <label for="room-id-input">Room ID</label>
-                    <input type="text" id="room-id-input" placeholder="Enter 6-character code" maxlength="6" autocapitalize="characters" autocomplete="off">
-                </div>
-                <button id="join-btn" class="btn secondary">Join Room</button>
-            </div>
-        </main>
-
-        <div id="game-container" class="hidden">
-            <div class="game-header">
-                <div id="scoreboard">
-                    <span id="n1">P1</span>: <span id="s1">0</span> — <span id="n2">P2</span>: <span id="s2">0</span>
-                </div>
-                <div class="room-actions">
-                    <span id="player-badge">You</span>
-                    <span id="current-game-name" class="game-title"></span>
-                    <span id="room-info">Room: <span id="current-room-id">...</span></span>
-                    <button type="button" id="copy-room-btn" class="btn small ghost">Copy</button>
-                    <button type="button" id="share-room-btn" class="btn small ghost">Invite</button>
-                </div>
-            </div>
-            <div id="conn-banner" class="conn-banner hidden" role="status"></div>
-            <div id="hub-status" class="status-msg hidden" role="status"></div>
-            <div id="game-area">
-                <!-- Game content will be injected here -->
-            </div>
+            <p id="join-error" class="field-error" role="alert"></p>
+          </form>
         </div>
+      </div>
+      <div class="hero-art" id="hero-art" aria-hidden="true"></div>
     </div>
+  </section>
 
-    <div id="game-over-modal" class="modal hidden">
-        <div class="modal-content">
-            <h2 id="modal-message">Game Over</h2>
-            <p id="modal-hint" class="modal-hint"></p>
-            <div class="modal-controls">
-                <button id="modal-play-again" class="btn primary">Play Again</button>
-                <button id="modal-wait" class="btn primary hidden">Keep Room Open</button>
-                <button id="modal-leave" class="btn secondary">Leave Room</button>
-            </div>
-        </div>
+  <section id="games" class="games" tabindex="-1" aria-label="Games">
+    <div class="filters">
+      <div class="chips" id="chips" role="group" aria-label="Filter by type" data-nav="chips"></div>
+      <label class="search"><span class="sr">Search games</span><input id="search" type="search" placeholder="Search games" autocomplete="off"></label>
+      <button type="button" class="button quiet" id="surprise"></button>
     </div>
+    <div id="shelves"></div>
+    <p id="no-results" class="empty" hidden></p>
+  </section>
+</main>
 
-    <div id="toast" class="toast hidden" role="status"></div>
+<main id="wait" class="wait" hidden>
+  <div class="wait-card">
+    <div class="wait-art" id="wait-art" aria-hidden="true"></div>
+    <h1 id="wait-title"></h1>
+    <p id="wait-text"></p>
+    <div id="wait-invite">
+      <p class="code" id="wait-code"></p>
+      <div class="wait-actions">
+        <button type="button" class="button primary" id="share-link" hidden>Send the invite</button>
+        <button type="button" class="button" id="copy-link">Copy invite link</button>
+      </div>
+      <div class="qr" id="wait-qr"></div>
+    </div>
+    <p class="wait-pulse" role="status"><i></i><i></i><i></i><span id="wait-status">Waiting for them to join</span></p>
+    <div class="wait-actions">
+      <button type="button" class="button quiet" id="wait-bot">Play the computer instead</button>
+      <button type="button" class="button quiet" id="wait-cancel">Cancel</button>
+    </div>
+  </div>
+</main>
 
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="js/catalog.js"></script>
-    <script src="js/main.js"></script>
+<main id="table" class="table" hidden>
+  <header class="table-bar">
+    <button type="button" class="button quiet" id="leave"></button>
+    <h1 id="table-name"></h1>
+    <div class="bar-tools">
+      <button type="button" class="icon-button" id="show-rules" aria-label="How to play"></button>
+      <button type="button" class="icon-button" data-toggle="mute"></button>
+    </div>
+  </header>
+  <section class="plate" id="plate-me" aria-label="You"></section>
+  <div class="clock" id="clock"></div>
+  <section class="plate" id="plate-opp" aria-label="Opponent"></section>
+  <p class="status" id="status" role="status"></p>
+  <div class="stage" id="stage"></div>
+  <div class="dock" id="dock"></div>
+</main>
+
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title"></dialog>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<noscript><p class="noscript">Game Hub needs JavaScript to run the games.</p></noscript>
 </body>
-
 </html>

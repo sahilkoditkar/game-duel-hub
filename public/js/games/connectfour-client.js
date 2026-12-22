@@ -1,170 +1,53 @@
-function initConnectFour(socket, container, roomId, playerIndex, initialState) {
-    const oldStyle = document.getElementById('connectfour-styles');
-    if (oldStyle) oldStyle.remove();
+function initConnectFour(root, ctx) {
+    const { h, put, grid } = Kit;
+    const ROWS = 6, COLS = 7;
+    const slots = Array.from({ length: ROWS * COLS }, () => h('div', { class: 'slot' }));
+    const columns = grid({ rows: 1, cols: COLS, label: 'Connect Four columns', cls: 'c4-cols', onpick: (_, c) => ctx.send({ col: c }) });
+    const aim = h('span', { class: `piece p${ctx.me}`, 'aria-hidden': 'true' });
+    const lane = h('div', { class: 'c4-lane' }, aim);
+    root.append(h('div', { class: 'c4' }, lane, h('div', { class: 'c4-frame' }, slots, columns.el)));
 
-    const style = document.createElement('style');
-    style.id = 'connectfour-styles';
-    style.innerHTML = `
-        .cf-board {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: clamp(3px, 1vw, 6px);
-            margin: 20px auto;
-            max-width: min(95vw, 420px);
-            width: 100%;
-            background: #1a3a8a;
-            padding: clamp(6px, 2vw, 12px);
-            border-radius: 12px;
-        }
-        .cf-cell {
-            aspect-ratio: 1;
-            background: #222;
-            border-radius: 50%;
-            cursor: pointer;
-            transition: background 0.2s, transform 0.15s;
-            touch-action: manipulation;
-            user-select: none;
-        }
-        .cf-cell:active {
-            transform: scale(0.9);
-        }
-        .cf-cell.R {
-            background: #ef4444;
-            animation: cellPop 0.3s ease-out;
-        }
-        .cf-cell.Y {
-            background: #facc15;
-            animation: cellPop 0.3s ease-out;
-        }
-        .cf-col-indicator {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: clamp(3px, 1vw, 6px);
-            max-width: min(95vw, 420px);
-            width: 100%;
-            margin: 0 auto 5px;
-            padding: 0 clamp(6px, 2vw, 12px);
-        }
-        .cf-col-btn {
-            text-align: center;
-            font-size: clamp(1rem, 3vw, 1.5rem);
-            color: #555;
-            cursor: pointer;
-            padding: 4px;
-            touch-action: manipulation;
-        }
-        .cf-col-btn.active {
-            color: var(--secondary-color);
-        }
-        .cf-legend {
-            display: flex;
-            gap: 20px;
-            justify-content: center;
-            margin-top: 10px;
-            font-size: 0.9rem;
-        }
-        .cf-legend-dot {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            display: inline-block;
-            vertical-align: middle;
-            margin-right: 5px;
-        }
-        @media (hover: hover) {
-            .cf-cell:hover {
-                opacity: 0.8;
+    // The waiting disc hangs over whichever column you point at.
+    const point = (i) => put(lane, { css: { '--at': i } });
+    point(3);
+    columns.cells.forEach((el, i) => ['pointerenter', 'focus'].forEach((e) => el.addEventListener(e, () => point(i))));
+
+    function winning(b, last) {
+        if (!last) return [];
+        const at = (r, c) => (b[r] ? b[r][c] : undefined);
+        for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+            const run = [[last.row, last.col]];
+            for (const sign of [1, -1]) {
+                for (let k = 1; at(last.row + dr * k * sign, last.col + dc * k * sign) === b[last.row][last.col]; k++) run.push([last.row + dr * k * sign, last.col + dc * k * sign]);
             }
+            if (run.length >= 4) return run.map(([r, c]) => r * COLS + c);
         }
-    `;
-    document.head.appendChild(style);
-
-    container.innerHTML = `
-        <h3 id="game-status">Game Started</h3>
-        <div class="cf-col-indicator" id="cf-indicators"></div>
-        <div class="cf-board" id="cf-board"></div>
-        <div class="cf-legend">
-            <span><span class="cf-legend-dot" style="background:#ef4444"></span>Player 1</span>
-            <span><span class="cf-legend-dot" style="background:#facc15"></span>Player 2</span>
-        </div>
-    `;
-
-    const boardEl = document.getElementById('cf-board');
-    const indicatorEl = document.getElementById('cf-indicators');
-    const statusEl = document.getElementById('game-status');
-    const myIdx = playerIndex;
-    let lastState = initialState || null;
-
-    // Create column indicators
-    for (let c = 0; c < 7; c++) {
-        const ind = document.createElement('div');
-        ind.className = 'cf-col-btn';
-        ind.textContent = '\u25BC';
-        ind.addEventListener('click', () => {
-            if (!canAct(lastState, myIdx)) return;
-            socket.emit('make_move', { roomId, move: { col: c } });
-        });
-        indicatorEl.appendChild(ind);
+        return [];
     }
 
-    // Create board cells (6 rows x 7 cols)
-    for (let r = 0; r < 6; r++) {
-        for (let c = 0; c < 7; c++) {
-            const cell = document.createElement('div');
-            cell.className = 'cf-cell';
-            cell.dataset.row = r;
-            cell.dataset.col = c;
-            cell.addEventListener('click', () => {
-                if (!canAct(lastState, myIdx)) return;
-            socket.emit('make_move', { roomId, move: { col: c } });
+    return {
+        render(state) {
+            const { board, symbols, lastMove } = state;
+            const live = !state.isGameOver && state.activePlayerIndex === ctx.me;
+            const line = state.isGameOver ? winning(board, lastMove) : [];
+            slots.forEach((slot, i) => {
+                const r = Math.floor(i / COLS), c = i % COLS;
+                const symbol = board[r][c];
+                const last = Boolean(lastMove && lastMove.row === r && lastMove.col === c);
+                if (symbol && !slot.firstChild) {
+                    const fall = last && !Kit.calm();
+                    slot.append(h('span', { class: `piece p${symbols.indexOf(symbol)}${fall ? ' fall' : ''}`, css: { '--drop': r + 1.2 } }));
+                    if (last) ctx.later(() => ctx.sound('place'), fall ? 230 + r * 28 : 0);
+                }
+                put(slot, { class: `slot${line.includes(i) ? ' win' : ''}${last ? ' last' : ''}` });
             });
-            boardEl.appendChild(cell);
-        }
-    }
-
-    socket.off('game_state');
-    socket.off('invalid_move');
-
-    socket.on('game_state', (data) => render(data));
-    socket.on('invalid_move', (msg) => { if (typeof showToast === 'function') showToast(msg); else alert(msg); });
-
-    if (initialState) render(initialState);
-
-    function render(state) {
-        lastState = state;
-        const { board, activePlayerIndex, isGameOver, winner } = state;
-
-        // Update board
-        for (let r = 0; r < 6; r++) {
-            for (let c = 0; c < 7; c++) {
-                const cell = boardEl.children[r * 7 + c];
-                const val = board[r][c];
-                cell.className = 'cf-cell';
-                if (val) cell.classList.add(val);
-            }
-        }
-
-        // Update column indicators
-        const indicators = indicatorEl.children;
-        for (let c = 0; c < 7; c++) {
-            indicators[c].className = 'cf-col-btn';
-            if (!isGameOver && activePlayerIndex === myIdx && board[0][c] === null) {
-                indicators[c].classList.add('active');
-            }
-        }
-
-        if (isGameOver) {
-            if (winner === 'draw') {
-                statusEl.textContent = "It's a Draw!";
-                showStatus("It's a Draw!");
-            } else {
-                const msg = winner === myIdx ? "You Won!" : "You Lost!";
-                statusEl.textContent = msg;
-                showStatus(msg);
-            }
-        } else {
-            statusEl.textContent = activePlayerIndex === myIdx ? "Your Turn" : "Opponent's Turn";
-            statusEl.style.color = activePlayerIndex === myIdx ? "#4caf50" : "#fff";
-        }
-    }
+            columns.cells.forEach((el, c) => {
+                const free = board.filter((row) => row[c] === null).length;
+                Kit.cell(el, { on: live && free > 0, label: `Column ${c + 1}, ${free ? Kit.plural(free, 'free slot') : 'full'}` });
+            });
+            put(lane, { class: `c4-lane${live ? ' live' : ''}` });
+        },
+        status: (state) => (state.activePlayerIndex === ctx.me ? 'Your turn. Pick a column' : null),
+        summary: (state) => (state.winner === 'draw' ? 'Every slot is full.' : 'Four in a line.')
+    };
 }
