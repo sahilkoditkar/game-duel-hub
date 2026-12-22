@@ -48,6 +48,8 @@ const loopback = `
     // Everything crosses as a copy, exactly as it would over a wire.
     const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
     const hub = () => { const map = {}; return { on: (e, f) => { (map[e] = map[e] || []).push(f); }, fire: (e, d) => (map[e] || []).forEach((f) => f(d)) }; };
+    // Inside a frame the back button belongs to the page around it.
+    if (window.parent !== window) history.pushState = () => {};
     window.io = function () {
         const client = hub(), server = hub();
         const seat = {
@@ -94,13 +96,15 @@ for (const [url, parts] of Object.entries(BUNDLES)) {
 // Works from any folder: turn site-absolute URLs into relative ones.
 const rewrite = (file, edit) => fs.writeFileSync(path.join(out, file), edit(fs.readFileSync(path.join(out, file), 'utf8')));
 rewrite('index.html', (html) => html
-    .replace(/<link rel="manifest"[^>]*>\n/, '')
+    .replace(/<link rel="(?:manifest|preload)"[^>]*>\n/g, '')
     .replace('/js/vendor/socket.io.js', '/js/engine.js')
     .replace(/((?:src|href)=")\/(css|js|fonts|img)\//g, '$1$2/')
     .replace('class="logo" href="/"', 'class="logo" href="index.html"')
     .replace('</head>', '<link rel="stylesheet" href="css/preview.css">\n</head>')
     .replace('<div id="wait-invite">', '<p class="preview-note">This is a preview without a server, so the computer will take the other seat in a few seconds.</p>\n    <div id="wait-invite">'));
-rewrite('css/app.css', (css) => css.replace(/url\(\/fonts\//g, 'url(../fonts/'));
+// Embedded pages may not be allowed to fetch font files, so carry them in the stylesheet.
+rewrite('css/app.css', (css) => css.replace(/url\(\/(fonts\/[^)]+)\)/g, (_, file) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(out, file), 'base64')})`));
+fs.rmSync(path.join(out, 'fonts'), { recursive: true });
 fs.writeFileSync(path.join(out, 'css', 'preview.css'), '#wait-invite .wait-actions, #wait-qr { display: none; }\n.wait-card > .preview-note { margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: var(--sunk); font-size: 15px; }\n');
 
 const size = fs.statSync(path.join(out, 'js', 'engine.js')).size;
