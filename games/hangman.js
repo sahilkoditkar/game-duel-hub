@@ -1,15 +1,14 @@
 const BaseGame = require('./base-game');
+const CATEGORIES = require('./data/hangman-words');
+
+const CATEGORY_OF = new Map(
+    Object.entries(CATEGORIES).flatMap(([category, words]) => words.map(word => [word, category]))
+);
+const allWords = [...CATEGORY_OF.keys()];
 
 class Hangman extends BaseGame {
     constructor(roomId, players, startingPlayerIndex, usedWords = []) {
         super(roomId, players, startingPlayerIndex);
-
-        const allWords = [
-            'JAVASCRIPT', 'PROGRAMMING', 'COMPUTER', 'INTERNET', 'DATABASE',
-            'ALGORITHM', 'NETWORK', 'SECURITY', 'FRONTEND', 'BACKEND',
-            'VARIABLE', 'FUNCTION', 'BROWSER', 'KEYBOARD', 'MONITOR',
-            'SOFTWARE', 'HARDWARE', 'APPLICATION', 'COMPONENT', 'INTERFACE'
-        ];
 
         // Filter out used words
         const used = Array.isArray(usedWords) ? usedWords : [];
@@ -21,6 +20,7 @@ class Hangman extends BaseGame {
         }
 
         this.word = availableWords[Math.floor(Math.random() * availableWords.length)];
+        this.category = CATEGORY_OF.get(this.word);
         this.guessedLetters = [];
         // Each player has their own lives pool now (was shared)
         this.maxLives = 6;
@@ -133,6 +133,7 @@ class Hangman extends BaseGame {
         return {
             ...super.getState(),
             maskedWord: maskedWord,
+            category: this.category,
             guessedLetters: this.guessedLetters,
             lives: this.lives,
             scores: this.scores,

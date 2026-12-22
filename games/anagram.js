@@ -1,5 +1,5 @@
 const BaseGame = require('./base-game');
-const { WORDS } = require('./wordchain');
+const { WORDS, isWord } = require('./wordchain');
 
 const LETTER_COUNT = 9;
 const ROUND_TIME = 60; // seconds
@@ -172,7 +172,7 @@ class Anagram extends BaseGame {
         if (!canForm(word, this.letters)) {
             return { valid: false, message: 'Use only the given letters' };
         }
-        if (!WORDS.has(word)) {
+        if (!isWord(word)) {
             return { valid: false, message: 'Not in word list' };
         }
         if (this.foundSets[playerIndex].has(word)) {

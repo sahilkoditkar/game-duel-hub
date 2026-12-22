@@ -1,19 +1,22 @@
 {
-  "name": "game2p",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "game-hub",
+  "version": "2.0.0",
+  "description": "Two-player browser games: play a friend, a stranger or the computer",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "express": "^5.2.1",
-    "socket.io": "^4.8.3",
-    "uuid": "^13.0.0"
+    "socket.io": "^4.8.3"
   }
 }

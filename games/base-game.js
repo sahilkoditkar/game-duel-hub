@@ -34,7 +34,6 @@ class BaseGame {
     getState() {
         return {
             id: this.id,
-            players: this.players.map(p => p.id),
             gameState: this.gameState,
             activePlayerIndex: this.activePlayerIndex,
             isGameOver: this.isGameOver,

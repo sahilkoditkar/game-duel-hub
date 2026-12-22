@@ -340,7 +340,7 @@ describe('Word Chain', () => {
     it('accepts 3-letter words and gives a clear message for unknown words', () => {
         const game = new WordChain('r', [fakeSocket('a'), fakeSocket('b')], 0, makeIo());
         assert.equal(game.makeMove(0, { word: 'cat' }).valid, true);
-        const r = game.makeMove(1, { word: 'tyrannosaur' });
+        const r = game.makeMove(1, { word: 'tzorblax' });
         assert.equal(r.valid, false);
         assert.match(r.message, /word list|too long/i);
         game.cleanup();

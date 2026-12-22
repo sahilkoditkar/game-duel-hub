@@ -120,12 +120,20 @@ class Bingo extends BaseGame {
 
     getState() {
         return {
-            boards: this.boards, // Clients see both? Or just own? For simplicity sending both but logic should hide opponent board if needed. For this friendly game, seeing both is fine or we can filter in getPlayerState if we implemented that. I'll send both for now so we can see opponent progress.
+            boards: this.isGameOver ? this.boards : [null, null], // cards stay private until the end
             selectedNumbers: Array.from(this.selectedNumbers),
             scores: this.scores,
             activePlayerIndex: this.activePlayerIndex,
             isGameOver: this.isGameOver,
             winner: this.winner
+        };
+    }
+
+    // You only ever receive your own card: the opponent's would tell you which numbers to avoid.
+    getStateForPlayer(playerIndex) {
+        return {
+            ...this.getState(),
+            boards: this.boards.map((board, i) => (i === playerIndex || this.isGameOver ? board : null))
         };
     }
 }

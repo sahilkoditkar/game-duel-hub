@@ -2,6 +2,9 @@ const BaseGame = require('./base-game');
 
 const TIME_LIMIT = 120; // seconds after start()
 const MAX_TEXT_LENGTH = 400;
+// Generous ceiling for humans, swipe keyboards included: 25 characters free, then 20 per second (240 wpm).
+const HUMAN_BURST = 25;
+const HUMAN_CHARS_PER_SECOND = 20;
 
 // Plain ASCII, 8-14 common words each, commas only, one final period.
 const SENTENCES = [
@@ -163,6 +166,10 @@ class Typing extends BaseGame {
         }
 
         const correct = correctPrefixLength(text, this.sentence);
+        // `strict` is set by the GameManager: a script posting the whole sentence is not a typist.
+        if (this.strict && correct > HUMAN_BURST + this.elapsedSeconds() * HUMAN_CHARS_PER_SECOND) {
+            return { valid: false, message: 'That was faster than anyone can type' };
+        }
         this.progress[playerIndex] = correct;
         this.hasError[playerIndex] = text.length > correct;
 

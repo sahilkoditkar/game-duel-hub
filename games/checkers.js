@@ -26,6 +26,9 @@ class Checkers extends BaseGame {
             board,
             mustContinue: null // { row, col } if mid-multi-jump
         };
+        // Moves since the last capture or man advance. Two lone kings can otherwise chase forever.
+        this.quietMoves = 0;
+        this.quietLimit = 80; // 40 per player
     }
 
     makeMove(playerIndex, moveData) {
@@ -91,6 +94,7 @@ class Checkers extends BaseGame {
                 return { valid: false, message: "Regular pieces can only move forward" };
             }
 
+            this.quietMoves = piece.king ? this.quietMoves + 1 : 0;
             board[toRow][toCol] = piece;
             board[fromRow][fromCol] = null;
             this.gameState.mustContinue = null;
@@ -114,6 +118,7 @@ class Checkers extends BaseGame {
             }
 
             // Execute capture
+            this.quietMoves = 0;
             board[toRow][toCol] = piece;
             board[fromRow][fromCol] = null;
             board[midR][midC] = null;
@@ -132,6 +137,8 @@ class Checkers extends BaseGame {
         } else {
             return { valid: false, message: "Invalid move" };
         }
+
+        this.lastMove = { fromRow, fromCol, toRow, toCol, player: playerIndex };
 
         // Check win conditions
         this.checkGameOver();
@@ -226,6 +233,10 @@ class Checkers extends BaseGame {
                 return;
             }
         }
+        if (this.quietMoves >= this.quietLimit) {
+            this.isGameOver = true;
+            this.winner = 'draw';
+        }
     }
 
     getState() {
@@ -244,6 +255,8 @@ class Checkers extends BaseGame {
             board,
             validMoves,
             mustContinue: this.gameState.mustContinue,
+            lastMove: this.lastMove || null,
+            movesToDraw: this.quietLimit - this.quietMoves,
             activePlayerIndex: this.activePlayerIndex,
             isGameOver: this.isGameOver,
             winner: this.winner
