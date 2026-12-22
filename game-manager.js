@@ -23,7 +23,7 @@ const REACTIONS = 6;
 function sanitizeName(name, fallback) {
     if (typeof name !== 'string') return fallback;
     // Drop control, format and bidi-override characters that could garble the other player's screen.
-    const cleaned = [...name.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim();
+    const cleaned = [...name.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim()].slice(0, 16).join('').trim();
     return cleaned || fallback;
 }
 

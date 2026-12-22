@@ -8,7 +8,7 @@
   --hero: #FFCB2E; --hero-ink: #1D1B26; --hero-ink-2: #4A3B08;
   --action: #1D1B26; --action-ink: #FFFFFF;
   /* Player colours: piece, solid fill that carries white text, and text on paper. */
-  --p0: #F04E37; --p0-fill: #CC3A25; --p0-text: #B92F1B; --p0-soft: #FDDAD4;
+  --p0: #F04E37; --p0-fill: #C0351F; --p0-text: #B92F1B; --p0-soft: #FDDAD4;
   --p1: #2F63F0; --p1-fill: #2654D6; --p1-text: #2350CC; --p1-soft: #D6E1FF;
   --good: #1F9D6B; --good-fill: #157A52; --good-text: #157A52; --near: #FFCB2E; --bad: #C22F2F;
   --board: #FFCB2E; --logic: #FF9FB8; --words: #8FD0FF; --dice: #FF8A5C; --quick: #B9A5FF;
@@ -22,7 +22,7 @@
   --ink: #F5F3FB; --ink-2: #B3AEC6; --paper: #17151F; --panel: #24212F; --sunk: #2D2A3A; --line: #403C50;
   --hero: #2B2760; --hero-ink: #FFFFFF; --hero-ink-2: #CFCBF0;
   --action: #FFCB2E; --action-ink: #1D1B26;
-  --p0: #FF6A52; --p0-fill: #C93A25; --p0-text: #FF9A88; --p0-soft: #55241C;
+  --p0: #FF6A52; --p0-fill: #C0351F; --p0-text: #FF9A88; --p0-soft: #55241C;
   --p1: #5C8AFF; --p1-fill: #2F5DE0; --p1-text: #A3BEFF; --p1-soft: #1F3166;
   --good: #35B983; --good-fill: #157A52; --good-text: #4FD39B; --bad: #FF8A80;
   --t-board: #3A3010; --t-logic: #41202E; --t-words: #14334B; --t-dice: #442317; --t-quick: #2E2553;
@@ -33,7 +33,7 @@
   --ink: #F5F3FB; --ink-2: #B3AEC6; --paper: #17151F; --panel: #24212F; --sunk: #2D2A3A; --line: #403C50;
   --hero: #2B2760; --hero-ink: #FFFFFF; --hero-ink-2: #CFCBF0;
   --action: #FFCB2E; --action-ink: #1D1B26;
-  --p0: #FF6A52; --p0-fill: #C93A25; --p0-text: #FF9A88; --p0-soft: #55241C;
+  --p0: #FF6A52; --p0-fill: #C0351F; --p0-text: #FF9A88; --p0-soft: #55241C;
   --p1: #5C8AFF; --p1-fill: #2F5DE0; --p1-text: #A3BEFF; --p1-soft: #1F3166;
   --good: #35B983; --good-fill: #157A52; --good-text: #4FD39B; --bad: #FF8A80;
   --t-board: #3A3010; --t-logic: #41202E; --t-words: #14334B; --t-dice: #442317; --t-quick: #2E2553;
@@ -180,7 +180,7 @@ body[data-cat="board"] { --tint: var(--t-board); } body[data-cat="logic"] { --ti
 .plate-sub { grid-column: 2; font-size: 13px; line-height: 1.25; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plate-tally { grid-column: 3; grid-row: 1 / 3; font: 400 28px/1 var(--display); font-variant-numeric: tabular-nums; }
 .plate .piece { grid-row: 1 / 3; }
-.plate.active { color: #fff; } .plate.active .plate-sub { color: rgb(255 255 255 / .88); }
+.plate.active { color: #fff; } .plate.active .plate-sub { color: #fff; }
 .plate.active.p0 { background: var(--p0-fill); } .plate.active.p1 { background: var(--p1-fill); }
 .plate.away { opacity: .6; }
 .piece { display: block; border-radius: 50%; background: var(--p0); box-shadow: inset 0 0 0 3px rgb(255 255 255 / .35); position: relative; }

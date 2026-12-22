@@ -6,8 +6,9 @@ function initTrivia(root, ctx) {
     const options = LETTERS.map((letter, i) => {
         const text = h('span', { class: 'option-text' });
         const who = h('span', { class: 'option-who', 'aria-hidden': 'true' });
-        const el = h('button', { type: 'button', class: 'option', onclick: () => { if (el.getAttribute('aria-disabled') !== 'true') { ctx.send({ answer: i }); ctx.sound('tap'); } } }, h('b', { text: letter }), text, who);
-        return { el, text, who };
+        const note = h('span', { class: 'sr' });
+        const el = h('button', { type: 'button', class: 'option', onclick: () => { if (el.getAttribute('aria-disabled') !== 'true') { ctx.send({ answer: i }); ctx.sound('tap'); } } }, h('b', { text: letter }), ' ', text, who, note);
+        return { el, text, who, note };
     });
     const progress = h('div', { class: 'steps', 'aria-hidden': 'true' });
     root.append(h('div', { class: 'quiz' }, progress, question, h('div', { class: 'options', 'data-nav': 'options' }, options.map((o) => o.el)), picks));
@@ -31,9 +32,9 @@ function initTrivia(root, ctx) {
                 put(o.text, { text: q.options[i] });
                 put(o.el, {
                     class: `option${state.myAnswer === i ? ' mine' : ''}${right ? ' right' : wrong ? ' wrong' : shown ? ' dim' : ''}`,
-                    'aria-disabled': state.phase !== 'answering' || state.myAnswer !== null ? 'true' : null,
-                    'aria-label': `${LETTERS[i]}, ${q.options[i]}${right ? ', correct answer' : wrong ? ', your answer, wrong' : ''}`
+                    'aria-disabled': state.phase !== 'answering' || state.myAnswer !== null ? 'true' : null
                 });
+                put(o.note, { text: right ? ', correct answer' : wrong ? ', your answer, wrong' : state.myAnswer === i ? ', your answer' : '' });
                 o.who.replaceChildren(...[ctx.me, ctx.opp].filter((p) => (shown ? shown.answers[p] === i : p === ctx.me && state.myAnswer === i)).map((p) => h('i', { class: `piece p${p}` })));
             });
             if (shown && prev && !prev.lastResult) ctx.sound(shown.answers[ctx.me] === shown.correctIndex ? 'good' : 'bad');

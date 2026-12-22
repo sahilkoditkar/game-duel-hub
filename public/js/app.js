@@ -147,6 +147,7 @@
     }
 
     function openGame(game) {
+        loadBoard(game).catch(() => { /* asked for again when the game starts */ });
         const level = store.get('level', 'normal');
         const chosen = () => $('sheet').querySelector('[name=level]:checked').value;
         const start = (event, payload) => {
@@ -252,7 +253,7 @@
         put($('copy-link'), { text: 'Copy invite link', class: navigator.share ? 'button' : 'button primary' });
         $('wait-qr').replaceChildren();
         const id = room.id;
-        loadScript('qr.js').then(() => {
+        load('qr.js').then(() => {
             if (!room || room.id !== id) return;
             $('wait-qr').append(QR.svg(inviteUrl()), h('p', {}, 'Scan with their phone'));
         }).catch(() => { /* the code and link still work */ });
@@ -270,19 +271,20 @@
     // ---- loading game clients on demand -------------------------------------------
     const scriptBase = document.currentScript.src;
     const loaded = new Map();
-    function loadScript(path) {
+    function load(path) {
         if (!loaded.has(path)) {
             const base = new URL(scriptBase);
             const url = new URL(path, base);
             url.search = base.search; // same build id as this file
             const promise = new Promise((resolve, reject) => {
-                const el = h('script', { src: url.href, onload: resolve, onerror: () => { loaded.delete(path); reject(new Error(path)); } });
-                document.head.append(el);
+                const events = { onload: resolve, onerror: (e) => { loaded.delete(path); e.target.remove(); reject(new Error(path)); } };
+                document.head.append(path.endsWith('.css') ? h('link', { rel: 'stylesheet', href: url.href, ...events }) : h('script', { src: url.href, ...events }));
             });
             loaded.set(path, promise);
         }
         return loaded.get(path);
     }
+    const loadBoard = (game) => Promise.all([load(`games/${game.id}-client.js`), load('../css/games.css')]);
 
     // ---- the table ------------------------------------------------------------------
     const names = (i) => (room.names[i] || `Player ${i + 1}`);
@@ -318,7 +320,7 @@
         status('');
         $('stage').append(h('p', { class: 'stage-load', text: 'Setting up the board' }));
         try {
-            await loadScript(`games/${game.id}-client.js`);
+            await loadBoard(game);
         } catch {
             if (room && room.run === run) $('stage').replaceChildren(h('button', { type: 'button', class: 'button primary', onclick: () => mount({ ...data, initialState: room.latest }) }, 'The board did not load. Try again'));
             return;

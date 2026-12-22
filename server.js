@@ -83,6 +83,7 @@ function createApp(options = {}) {
     const close = () => new Promise((resolve) => {
         manager.stop();
         io.emit('server_closing');
+        for (const roomId of [...manager.rooms.keys()]) manager.destroyRoom(roomId);
         io.close(() => resolve());
     });
 
