@@ -30,7 +30,7 @@ function createApp(options = {}) {
 
     const serveAsset = createAssetHandler(
         path.join(__dirname, 'public'),
-        { '/js/vendor/socket.io.js': require.resolve('socket.io/client-dist/socket.io.min.js') },
+        { '/js/vendor/socket.io.js': path.join(path.dirname(require.resolve('socket.io/package.json')), 'client-dist', 'socket.io.min.js') },
         { reload: !production }
     );
 
@@ -71,8 +71,9 @@ function createApp(options = {}) {
     manager = new GameManager(io, { log, ...managerOptions });
     manager.startSweeper();
 
-    // Across all sockets from one address: 40 room actions at once, then one every 2 seconds.
-    const roomActionsByIp = new KeyedLimiter(40, 0.5);
+    // Across all sockets from one address. Generous, because mobile carriers and schools put
+    // hundreds of people behind one address; guessing a room code would still take years.
+    const roomActionsByIp = new KeyedLimiter(150, 3);
 
     io.on('connection', (socket) => {
         const ip = clientIp(socket.request);

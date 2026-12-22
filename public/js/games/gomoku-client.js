@@ -1,188 +1,77 @@
-function initGomoku(socket, container, roomId, playerIndex, initialState) {
-    const oldStyle = document.getElementById('gomoku-styles');
-    if (oldStyle) oldStyle.remove();
+function initGomoku(root, ctx) {
+    const { h, put, grid, cell } = Kit;
+    const N = 15;
+    const LETTERS = 'ABCDEFGHJKLMNOP';
+    const touch = Kit.touchOnly();
+    let state = null;
+    let aimed = -1;
 
-    const SIZE = 15;
-    const style = document.createElement('style');
-    style.id = 'gomoku-styles';
-    style.textContent = `
-        .gk-wrap {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 10px;
-            width: 100%;
-            max-width: 420px;
-            margin: 0 auto;
-            user-select: none;
-        }
-        .gk-info {
-            font-size: 0.85rem;
-            color: #888;
-            text-align: center;
-        }
-        .gk-board {
-            display: grid;
-            grid-template-columns: repeat(15, 1fr);
-            gap: 0;
-            width: 100%;
-            max-width: min(92vw, 400px);
-            aspect-ratio: 1;
-            background: #b58b5a;
-            border: 4px solid #7a5a35;
-            border-radius: 6px;
-            box-sizing: border-box;
-            touch-action: manipulation;
-        }
-        .gk-cell {
-            position: relative;
-            aspect-ratio: 1;
-            cursor: pointer;
-            touch-action: manipulation;
-            background:
-                linear-gradient(#5a3d1f, #5a3d1f) center / 100% 1px no-repeat,
-                linear-gradient(#5a3d1f, #5a3d1f) center / 1px 100% no-repeat;
-        }
-        .gk-cell.r0 { background-size: 50% 1px, 1px 100%; background-position: right center, center; }
-        .gk-cell.c0 { background-size: 100% 1px, 1px 50%; background-position: center, center bottom; }
-        .gk-cell.r0.c0 { background-size: 50% 1px, 1px 50%; background-position: right center, center bottom; }
-        .gk-cell.r14 { background-size: 100% 1px, 1px 50%; background-position: center, center top; }
-        .gk-cell.c14 { background-size: 50% 1px, 1px 100%; background-position: left center, center; }
-        .gk-cell.r0.c14 { background-size: 50% 1px, 1px 50%; background-position: left center, center bottom; }
-        .gk-cell.r14.c0 { background-size: 50% 1px, 1px 50%; background-position: right center, center top; }
-        .gk-cell.r14.c14 { background-size: 50% 1px, 1px 50%; background-position: left center, center top; }
-        .gk-cell::after {
-            content: '';
-            position: absolute;
-            inset: 12%;
-            border-radius: 50%;
-            transform: scale(0);
-            transition: transform 0.15s ease-out;
-        }
-        .gk-cell.s0::after {
-            background: radial-gradient(circle at 35% 35%, #555, #000 70%);
-            transform: scale(1);
-            box-shadow: 0 1px 2px rgba(0,0,0,0.6);
-        }
-        .gk-cell.s1::after {
-            background: radial-gradient(circle at 35% 35%, #fff, #cfcfcf 70%);
-            transform: scale(1);
-            box-shadow: 0 1px 2px rgba(0,0,0,0.6);
-        }
-        .gk-cell.last::after {
-            outline: 2px solid var(--secondary-color);
-            outline-offset: 1px;
-        }
-        .gk-cell.playable:active::after {
-            transform: scale(0.8);
-            background: rgba(255,255,255,0.35);
-        }
-        .gk-legend {
-            display: flex;
-            gap: 18px;
-            justify-content: center;
-            align-items: center;
-            font-size: 0.9rem;
-            flex-wrap: wrap;
-        }
-        .gk-dot {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            display: inline-block;
-            vertical-align: middle;
-            margin-right: 5px;
-            border: 1px solid #666;
-        }
-        .gk-you {
-            font-weight: bold;
-            color: var(--secondary-color);
-        }
-        .gk-meta {
-            font-size: 0.8rem;
-            color: #aaa;
-        }
-        @media (hover: hover) {
-            .gk-cell.playable:hover::after {
-                transform: scale(0.7);
-                background: rgba(255,255,255,0.35);
+    const board = grid({ rows: N, cols: N, label: 'Gomoku board', cls: `gomoku sq${touch ? ' with-bar' : ''}`, onpick: (r, c, i) => (touch ? aim(i) : ctx.send({ row: r, col: c })) });
+    const place = h('button', { type: 'button', class: 'button primary', onclick: () => {
+        if (aimed < 0) return;
+        ctx.send({ row: Math.floor(aimed / N), col: aimed % N });
+        aim(-1);
+    } }, 'Place stone');
+    root.append(h('div', {}, board.el, touch && h('div', { class: 'bar-row' }, place)));
+
+    // Squares are smaller than a fingertip on a phone: slide to aim, then confirm.
+    function aim(i) {
+        if (aimed >= 0) board.cells[aimed].classList.remove('aim');
+        aimed = i >= 0 && ctx.canAct() && state.board[Math.floor(i / N)][i % N] === null ? i : -1;
+        put(board.el, { css: { '--ax': aimed % N, '--ay': Math.floor(aimed / N) } });
+        board.el.classList.toggle('aiming', aimed >= 0);
+        if (aimed >= 0) board.cells[aimed].classList.add('aim');
+        put(place, { disabled: aimed < 0 });
+    }
+    if (touch) {
+        aim(-1);
+        const track = (e) => {
+            if (e.pointerType === 'mouse') return;
+            const box = board.el.getBoundingClientRect();
+            const c = Math.floor(((e.clientX - box.x) / box.width) * N);
+            const r = Math.floor(((e.clientY - box.y) / box.height) * N);
+            if (r >= 0 && r < N && c >= 0 && c < N) aim(r * N + c);
+        };
+        board.el.addEventListener('pointerdown', track);
+        board.el.addEventListener('pointermove', track);
+    }
+
+    function winning(b, last) {
+        const mine = b[last.row][last.col];
+        for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+            const run = [last.row * N + last.col];
+            for (const sign of [1, -1]) {
+                for (let k = 1; ; k++) {
+                    const r = last.row + dr * k * sign, c = last.col + dc * k * sign;
+                    if (!b[r] || b[r][c] !== mine) break;
+                    run.push(r * N + c);
+                }
             }
+            if (run.length >= 5) return run;
         }
-    `;
-    document.head.appendChild(style);
+        return [];
+    }
 
-    container.innerHTML = `
-        <h3 id="game-status">Game Started</h3>
-        <div class="gk-wrap">
-            <div class="gk-info">Get five stones in a row (any direction) to win. Black moves first.</div>
-            <div class="gk-legend">
-                <span><span class="gk-dot" style="background:#111"></span>Black (Player 1)</span>
-                <span><span class="gk-dot" style="background:#eee"></span>White (Player 2)</span>
-            </div>
-            <div class="gk-you" id="gk-you"></div>
-            <div class="gk-board" id="gk-board"></div>
-            <div class="gk-meta" id="gk-meta"></div>
-        </div>
-    `;
-
-    const boardEl = document.getElementById('gk-board');
-    const statusEl = document.getElementById('game-status');
-    const youEl = document.getElementById('gk-you');
-    const metaEl = document.getElementById('gk-meta');
-    const myIdx = playerIndex;
-    let lastState = initialState || null;
-
-    youEl.textContent = 'You are ' + (myIdx === 0 ? 'Black' : 'White');
-
-    for (let r = 0; r < SIZE; r++) {
-        for (let c = 0; c < SIZE; c++) {
-            const cell = document.createElement('div');
-            cell.className = 'gk-cell r' + r + ' c' + c;
-            cell.addEventListener('click', () => {
-                if (!canAct(lastState, myIdx)) return;
-                if (lastState && lastState.board[r][c] !== null) return;
-                socket.emit('make_move', { roomId, move: { row: r, col: c } });
+    return {
+        render(next, prev) {
+            state = next;
+            const live = !state.isGameOver && state.activePlayerIndex === ctx.me;
+            const { lastMove } = state;
+            const line = state.isGameOver && lastMove ? winning(state.board, lastMove) : [];
+            if (prev && prev.moveCount !== state.moveCount) ctx.sound('place');
+            if (touch && !live) aim(-1);
+            board.cells.forEach((el, i) => {
+                const r = Math.floor(i / N), c = i % N;
+                const who = state.board[r][c];
+                if (who !== null && !el.firstChild) el.append(h('span', { class: `piece p${who}` }));
+                const last = lastMove && lastMove.row === r && lastMove.col === c;
+                cell(el, {
+                    cls: [last && 'last', line.includes(i) && 'win', i === aimed && 'aim'].filter(Boolean).join(' ') || null,
+                    on: live && who === null, label: `${LETTERS[c]}${r + 1}, ${who === null ? 'empty' : ctx.who(who)}`
+                });
             });
-            boardEl.appendChild(cell);
-        }
-    }
-
-    socket.off('game_state');
-    socket.off('invalid_move');
-    socket.on('game_state', (s) => render(s));
-    socket.on('invalid_move', (msg) => { if (typeof showToast === 'function') showToast(msg); else alert(msg); });
-
-    if (initialState) render(initialState);
-
-    function render(state) {
-        lastState = state;
-        const { board, lastMove, activePlayerIndex, isGameOver, winner } = state;
-        const myTurn = !isGameOver && activePlayerIndex === myIdx;
-
-        for (let r = 0; r < SIZE; r++) {
-            for (let c = 0; c < SIZE; c++) {
-                const cell = boardEl.children[r * SIZE + c];
-                const val = board[r][c];
-                cell.className = 'gk-cell r' + r + ' c' + c;
-                if (val === 0 || val === 1) cell.classList.add('s' + val);
-                else if (myTurn) cell.classList.add('playable');
-                if (lastMove && lastMove.row === r && lastMove.col === c) cell.classList.add('last');
-            }
-        }
-
-        let black = 0, white = 0;
-        for (const row of board) for (const v of row) { if (v === 0) black++; else if (v === 1) white++; }
-        metaEl.textContent = 'Stones: Black ' + black + ' | White ' + white +
-            (lastMove ? ' | Last: ' + String.fromCharCode(65 + lastMove.col) + (lastMove.row + 1) : '');
-
-        if (isGameOver) {
-            const msg = winner === 'draw' ? "It's a Draw!" : (winner === myIdx ? 'You Won!' : 'You Lost!');
-            statusEl.textContent = msg;
-            statusEl.style.color = '';
-            showStatus(msg);
-        } else {
-            statusEl.textContent = myTurn ? 'Your Turn' : "Opponent's Turn";
-            statusEl.style.color = myTurn ? '#4caf50' : '#fff';
-        }
-    }
+        },
+        status: (st) => (st.activePlayerIndex === ctx.me ? (touch ? 'Your turn. Slide to aim, then place' : 'Your turn') : null),
+        summary: (st) => (st.winner === 'draw' ? 'The board is full.' : `Five in a row after ${st.moveCount} stones.`)
+    };
 }

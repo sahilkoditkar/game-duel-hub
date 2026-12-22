@@ -10,7 +10,8 @@ for (const game of CATALOG.GAMES) {
 }
 
 // How long a disconnected player keeps their seat before the room gives up on them.
-const RECONNECT_GRACE_MS = 60 * 1000;
+const RECONNECT_GRACE_MS = 120 * 1000; // long enough to take a phone call
+const WAITING_GRACE_FACTOR = 5;
 // If a client never reports ready (old cached script, etc.), start timed games anyway.
 const READY_FALLBACK_MS = 5000;
 
@@ -588,13 +589,16 @@ class GameManager {
             });
 
             this.clearGrace(room, index);
+            // A host alone in a room is probably in a chat app sending the invite, and phones
+            // drop the socket the moment the browser goes to the background. Wait much longer.
+            const wait = room.players.length === 1 ? this.graceMs * WAITING_GRACE_FACTOR : this.graceMs;
             room.graceTimers[index] = setTimeout(() => {
                 room.graceTimers[index] = null;
                 // Only remove if this very socket still holds the seat (a rejoin replaces it).
                 if (room.players[index] === socket) {
                     this.removePlayer(roomId, index, 'timeout');
                 }
-            }, this.graceMs);
+            }, wait);
             return;
         }
     }
