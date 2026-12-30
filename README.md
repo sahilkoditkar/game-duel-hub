@@ -1,6 +1,6 @@
 # Game Hub
 
-26 two-player browser games. Send a friend a link, get matched with someone, or play the computer. No accounts.
+27 browser games for two players, and rummy for up to five. Send a friend a link, get matched with someone, or play the computer. No accounts.
 
 Node.js and Socket.IO on the server, plain JavaScript in the browser, no build step.
 
@@ -39,6 +39,7 @@ npm test
 | `server.js` | HTTP, WebSocket limits, shutdown |
 | `game-manager.js` | Rooms, seats, reconnecting, rematches, matchmaking |
 | `games/<id>.js` | Rules of one game. The server decides every move |
+| `lib/melds.js` | Finds the best layout of a rummy hand |
 | `lib/connection.js` | Checks and rate limits everything a browser sends |
 | `lib/bots/`, `lib/bot-player.js` | Computer players |
 | `lib/assets.js` | Compresses files and gives them permanent cacheable addresses |
@@ -50,10 +51,14 @@ Rooms live in memory, so a restart ends running games, and the site has to run a
 
 ## Add a game
 
-1. Add an entry to `public/js/catalog.js`.
+1. Add an entry to `public/js/catalog.js`. Add `seats: [2, 5]` if more than two can play.
 2. Write the rules in `games/<id>.js`. Send each player only what they may see from `getStateForPlayer`.
 3. Draw it in `public/js/games/<id>-client.js` with one `init` function that returns `render(state)`.
 4. Add a computer player to `lib/bots/`, and tests.
+
+## More than two players
+
+The host picks the table size. The game starts when the last seat is taken, or earlier if the host says so, with computers in the empty seats if they like. When somebody leaves a table of three or more, a computer plays their hand so the others can finish. Someone who only lost their connection gets the seat back when they return.
 
 ## Preview without a server
 

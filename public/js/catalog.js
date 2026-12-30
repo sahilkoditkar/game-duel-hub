@@ -12,6 +12,7 @@
     // minutes is a typical game length; rules are shown before and during play.
     // clientInit is the global function the client script defines.
     // special marks games whose constructor needs extra arguments from the GameManager.
+    // seats is [fewest, most] players; two when left out.
     // timed games implement start()/pause()/resume() on the server.
     const GAMES = [
         // Board Strategy
@@ -67,6 +68,9 @@
           rules: ['Roll as often as you dare. Rolls add up.', 'Roll a 1 and you lose the turn\'s points.', 'Hold to bank them. First to 50 wins.'] },
         { id: 'blackjack', label: 'Blackjack', category: 'dice', tagline: 'Beat the dealer, beat your rival', clientInit: 'initBlackjack', minutes: 4,
           rules: ['Get closer to 21 than your rival without going over.', 'Beating the dealer counts first, then the higher hand.', 'First to three rounds wins.'] },
+        { id: 'rummy', label: 'Rummy', category: 'dice', tagline: 'Runs and sets, two to five players', clientInit: 'initRummy', minutes: 8, seats: [2, 5],
+          rules: ['Take a card from either pile, then discard one.', 'Group all 13 cards into runs (same suit, in order) and sets (same rank, different suits).',
+              'You need two runs, and one of them must have no joker.', 'Every card of the wild rank is a joker too.', 'First to finish wins. Everyone else counts the cards they could not use.'] },
         { id: 'bingo', label: 'Bingo', category: 'dice', tagline: 'Five lines before they get theirs', clientInit: 'initBingo', minutes: 4,
           rules: ['Take turns calling a number. It is crossed off both cards.', 'Rows, columns and diagonals count as lines.', 'First to five lines wins.'] },
 

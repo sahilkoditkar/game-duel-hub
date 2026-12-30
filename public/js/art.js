@@ -1,4 +1,4 @@
-// Game box artwork, drawn as SVG so all 26 pictures cost about 4 KB on the wire.
+// Game box artwork, drawn as SVG so all the pictures cost about 4 KB on the wire.
 (function (root) {
     const R = '#F04E37', B = '#2F63F0', Y = '#FFCB2E', K = '#1D1B26', W = '#FFFFFF', G = '#1F9D6B', O = '#C9883F';
     const c = (x, y, r, f, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${more}/>`;
@@ -61,6 +61,7 @@
         snakes: range(16).map((i) => b(8 + (i % 4) * 26, 8 + Math.floor(i / 4) * 26, 26, 26, (i + Math.floor(i / 4)) % 2 ? '#FFE3D6' : W)).join('') + l('M24 98L42 28M38 102L56 32', O, 4.5) + l('M29 82l13 3M33 66l13 3M37 50l13 3M41 34l13 3', O, 4) + l('M88 22c-18 14 14 24-4 38s16 18 2 38', G, 9) + c(88, 21, 7.5, G) + c(86, 19, 1.6, W) + c(91, 19, 1.6, W),
         pig: g('translate(42 66) rotate(-12)', b(-27, -27, 54, 54, W, 12) + pips(0, 0, 14, [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]])) + g('translate(86 42) rotate(14)', b(-20, -20, 40, 40, R, 9) + c(0, 0, 6, W)),
         blackjack: card(46, 62, -10, K, 'A') + card(76, 60, 9, R, 'K') + g('translate(94 95)', c(0, 0, 14, B) + c(0, 0, 8, 'none', 'stroke="#fff" stroke-width="2.5" stroke-dasharray="4 3"')),
+        rummy: card(32, 66, -16, R, '5') + card(60, 58, 0, R, '6') + card(88, 66, 16, R, '7') + g('translate(60 98)', c(0, 0, 13, B) + p('M0-8l2.400 5 5.600.600-4.200 3.700 1.200 5.500L0 4 -5 6.800l1.200-5.500L-8-2.400l5.600-.600z', W)),
         bingo: b(14, 14, 92, 92, W, 10) + range(16).map((i) => {
             const x = 28 + (i % 4) * 21.3, y = 28 + Math.floor(i / 4) * 21.3;
             return i % 5 === 0 ? c(x, y, 9.5, R) : [1, 7, 14].includes(i) ? c(x, y, 9.5, '#F9C5BC') : t(x, y + 5, 14, K, [0, 7, 22, 3, 18, 0, 9, 14, 25, 11, 0, 6, 2, 19, 5, 0][i] || 4);

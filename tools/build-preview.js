@@ -59,13 +59,15 @@ const loopback = `
             leave: (id) => { if (rooms.has(id)) rooms.get(id).delete(seat); }
         };
         attach(seat, manager);
-        const join = (name, wait) => {
+        // Guests take the empty seats one by one until the game starts.
+        const join = ([name, ...rest], wait) => {
             const id = manager.findRoomIdForSocket(seat);
             setTimeout(() => {
                 const room = manager.rooms.get(id);
-                if (!room || room.players.length !== 1) return;
+                if (!room || room.game) return;
                 const guest = new BotPlayer(manager, id, 'normal', { name });
                 manager.joinRoom(guest, id, name);
+                if (rest.length) join(rest, 1500);
             }, wait);
         };
         setTimeout(() => client.fire('connect'), 0);
@@ -75,8 +77,8 @@ const loopback = `
                 const data = copy(d);
                 setTimeout(() => {
                     server.fire(e, data);
-                    if (e === 'create_room' && data && !data.bot) join('Demo friend', 5000);
-                    if (e === 'quick_match') join('Demo rival', 3000);
+                    if (e === 'create_room' && data && !data.bot) join(['Demo friend', 'Asha', 'Ben', 'Cleo'], 5000);
+                    if (e === 'quick_match') join(['Demo rival', 'Asha', 'Ben', 'Cleo'], 3000);
                 }, 25);
             }
         };
@@ -101,7 +103,7 @@ rewrite('index.html', (html) => html
     .replace(/((?:src|href)=")\/(css|js|fonts|img)\//g, '$1$2/')
     .replace('class="logo" href="/"', 'class="logo" href="index.html"')
     .replace('</head>', '<link rel="stylesheet" href="css/preview.css">\n</head>')
-    .replace('<div id="wait-invite">', '<p class="preview-note">This is a preview without a server, so the computer will take the other seat in a few seconds.</p>\n    <div id="wait-invite">'));
+    .replace('<div id="wait-invite">', '<p class="preview-note">This is a preview without a server, so the computer will take the empty seats in a few seconds.</p>\n    <div id="wait-invite">'));
 // Embedded pages may not be allowed to fetch font files, so carry them in the stylesheet.
 rewrite('css/app.css', (css) => css.replace(/url\(\/(fonts\/[^)]+)\)/g, (_, file) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(out, file), 'base64')})`));
 fs.rmSync(path.join(out, 'fonts'), { recursive: true });
