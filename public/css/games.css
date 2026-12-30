@@ -221,6 +221,27 @@
 .cards { --ch: min(20cqh, 26cqw, 132px); display: flex; height: var(--ch); } .playing { flex: 0 0 auto; position: relative; width: calc(var(--ch) * .7); height: var(--ch); border-radius: 10px; background: #fff; color: #1D1B26; box-shadow: 0 0 0 1px #CFCBDD, 0 2px 5px rgb(0 0 0 / .18); padding: 5px 7px; animation: deal .28s calc(var(--i) * 50ms) both; } .playing:not(:first-child) { margin-left: calc(var(--ch) * -.34); } .playing.red { color: #D6321C; } .playing b { font: 400 calc(var(--ch) * .27)/1 var(--display); } .suit { position: absolute; right: 7%; bottom: 6%; width: 46%; } .hidden-card { background: #3B3764; box-shadow: inset 0 0 0 5px #3B3764, inset 0 0 0 8px #8F88D6; }
 @keyframes deal { from { transform: translate(60px, -60px) rotate(18deg); opacity: 0; } }
 
+/* Rummy. Pinned to the stage so a long hand or result list scrolls instead of growing past it.
+   Cards are sized so that three rows of them fit under the piles. */
+.g-rummy { position: absolute; inset: 0; }
+.rummy { --ch: clamp(50px, min((100cqh - 236px) / 4, 21.5cqw), 112px); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 1.2cqh; width: min(100cqw, 860px); height: 100%; }
+.rummy .playing { height: var(--ch); width: calc(var(--ch) * .7); padding: calc(var(--ch) * .06) calc(var(--ch) * .07); border-radius: calc(var(--ch) * .09); animation: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6%; }
+/* Rank, suit and joker star all sit on the left edge, the part an overlapping card leaves visible. */
+.rummy .playing b { font-size: calc(var(--ch) * .28); } .rummy .suit { position: static; width: 40%; } .rummy .joker { color: #6F39C6; } .rummy .joker b { display: none; } .rummy .joker .suit { width: 52%; } .wild-star { position: absolute; left: 9%; bottom: 6%; width: 27%; color: #6F39C6; }
+.no-card { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 25%, transparent); }
+.stocks { display: flex; justify-content: center; gap: min(28px, 5cqw); } .stock { display: grid; justify-items: center; align-content: start; font-size: 14px; line-height: 1.25; border-radius: 12px; min-width: 74px; } .stock small { color: var(--ink-2); min-height: 17px; font-size: 13px; } .stock-face { margin-bottom: 5px; border-radius: calc(var(--ch) * .09); }
+.stock.can .stock-face { box-shadow: 0 0 0 4px var(--ink); } .stock[aria-disabled] .playing { filter: brightness(.94); }
+.rummy-log { text-align: center; color: var(--ink-2); font-size: 14px; min-height: 21px; }
+.melds { display: flex; flex-wrap: wrap; justify-content: center; align-content: safe center; gap: 6px 14px; overflow: auto; scrollbar-width: none; min-height: 0; padding: 12px 6px 4px; }
+.meld > small { display: block; font-size: 12px; line-height: 1.3; font-weight: 700; color: var(--good-text); } .loose > small, .jokers > small { color: var(--ink-2); font-weight: 500; }
+.fan { display: flex; margin-top: 3px; } .fan .playing:not(:first-child) { margin-left: calc(var(--ch) * -.27); }
+.rummy button.playing { transition: transform .12s; } .rummy .drawn { box-shadow: 0 0 0 3px var(--near), 0 2px 5px rgb(0 0 0 / .3); } .rummy .fresh { animation: deal .28s both; } .rummy button[aria-pressed="true"] { transform: translateY(-11px); box-shadow: 0 0 0 3px var(--action), 0 4px 8px rgb(0 0 0 / .3); } .rummy .bar-row { margin-top: 0; min-height: 56px; }
+.rummy-results { list-style: none; display: none; gap: 8px; height: 100%; overflow: auto; align-content: safe center; }
+.finished .rummy { display: block; } .finished .rummy > * { display: none; } .finished .rummy > .rummy-results { display: grid; }
+.rummy-results li { --ch: clamp(38px, 9.5cqh, 58px); padding: 8px 12px; border-radius: 16px; background: color-mix(in srgb, var(--panel) 55%, transparent); } .rummy-results .won { background: var(--panel); }
+.rummy-who { display: flex; align-items: center; gap: 8px; } .rummy-who .piece { width: 20px; height: 20px; } .rummy-who > :last-child { margin-left: auto; font-weight: 700; } .rummy-results .melds { overflow: visible; justify-content: flex-start; padding: 4px 0 0; gap: 4px 10px; } .rummy-results .fan .playing:not(:first-child) { margin-left: calc(var(--ch) * -.3); }
+@container (min-aspect-ratio: 5/4) and (max-height: 430px) { .rummy { --ch: clamp(54px, min(24cqh, 13cqw), 84px); grid-template: "stocks log" auto "stocks melds" minmax(0, 1fr) "stocks bar" auto / auto minmax(0, 1fr); column-gap: 14px; } .stocks { grid-area: stocks; flex-direction: column; gap: 6px; justify-content: safe center; } .rummy-log { grid-area: log; } .rummy > .melds { grid-area: melds; } .rummy .bar-row { grid-area: bar; min-height: 48px; } .g .rummy .big { min-height: 46px; } .stocks .playing { --ch: min(18cqh, 64px); } }
+
 /* Bingo */
 .bingo-wrap { display: grid; gap: 1.6cqh; justify-items: center; } .bingo-heads { display: grid; gap: 7px; width: 100%; } .bingo-word { display: flex; align-items: center; gap: 6px; } .bingo-word span { flex: 1; font-weight: 700; } .bingo-word b { display: grid; place-items: center; width: 34px; height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 55%, transparent); font: 400 18px/1 var(--display); color: var(--ink-2); } .bingo-word .on { background: var(--cf); color: #fff; animation: pop .3s; }
 .bingo { width: min(100cqw, 100cqh - 90px, 540px); gap: 1.6%; } .bingo > button { border-radius: 14%; background: var(--panel); font: 400 clamp(20px, 6cqmin, 36px)/1 var(--display); }

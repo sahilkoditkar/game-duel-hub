@@ -1,7 +1,7 @@
 {
   "name": "Game Hub",
   "short_name": "Game Hub",
-  "description": "26 two-player games in your browser",
+  "description": "27 games to play together in your browser",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFCB2E",

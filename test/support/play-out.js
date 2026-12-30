@@ -21,10 +21,11 @@ function playOut(type, levels, seed) {
     const bots = levels.map((level) => new BotPlayer(gm, 'R', level, { random }));
     for (const b of bots) b.schedule = () => { b.timer = null; };
     gm.rooms.set('R', {
-        players: bots, tokens: ['a', 'b'], names: ['A', 'B'], disconnected: [false, false], graceTimers: [null, null],
-        ready: [false, false], game: null, type, status: 'ready', scores: [0, 0], playAgain: [false, false], usedWords: []
+        players: bots, seats: bots.length, tokens: bots.map((_, i) => `t${i}`), names: bots.map((_, i) => `P${i}`),
+        disconnected: bots.map(() => false), graceTimers: bots.map(() => null), ready: bots.map(() => false),
+        game: null, type, status: 'ready', scores: bots.map(() => 0), playAgain: bots.map(() => false), usedWords: []
     });
-    gm.startGame('R', seed % 2);
+    gm.startGame('R', seed % bots.length);
     const room = gm.rooms.get('R');
     const { game } = room;
     if (room.readyFallback) clearTimeout(room.readyFallback);
@@ -33,6 +34,7 @@ function playOut(type, levels, seed) {
     if (game.start) game.start();
 
     let slowest = 0;
+    let moves = 0;
     for (let step = 0; step < 6000 && !game.isGameOver; step++) {
         for (const b of bots) {
             if (game.isGameOver) break;
@@ -40,6 +42,7 @@ function playOut(type, levels, seed) {
             if (active === null || active === b.me) {
                 const t = performance.now();
                 b.act();
+                moves++;
                 slowest = Math.max(slowest, performance.now() - t);
             }
         }
@@ -59,7 +62,7 @@ function playOut(type, levels, seed) {
             if (blank === game.gameState.words.length) { game.isGameOver = true; game.winner = 1 - game.activePlayerIndex; }
         }
     }
-    const out = { over: game.isGameOver, winner: game.winner, rejected: bots.map((b) => b.rejected), slowest };
+    const out = { game, over: game.isGameOver, winner: game.winner, rejected: bots.map((b) => b.rejected), slowest, moves };
     gm.destroyRoom('R');
     return out;
 }

@@ -1,5 +1,5 @@
 // The shell: lobby, rooms, connection, turn status, clocks and results.
-// A game client only draws its board; everything the 26 games share lives here.
+// A game client only draws its board; everything the games share lives here.
 (function () {
     const { h, s, put, store, sound, buzz, plural } = Kit;
     const { CATEGORIES, GAMES } = GAME_CATALOG;
@@ -149,11 +149,19 @@
     function openGame(game) {
         loadBoard(game).catch(() => { /* asked for again when the game starts */ });
         const level = store.get('level', 'normal');
-        const chosen = () => $('sheet').querySelector('[name=level]:checked').value;
+        const picked = (name) => $('sheet').querySelector(`[name=${name}]:checked`).value;
+        const chosen = () => picked('level');
+        const [fewest, most] = game.seats || [2, 2];
+        const sizes = Array.from({ length: most - fewest + 1 }, (_, i) => fewest + i);
+        const size = Math.min(most, Math.max(fewest, store.get('seats', 4)));
+        const radios = (name, label, options, value) => h('div', { class: 'levels', role: 'radiogroup', 'aria-label': label }, options.map(([id, text]) => (
+            h('label', {}, h('input', { type: 'radio', name, value: id, checked: id === value }), text))));
         const start = (event, payload) => {
             saveName($('sheet'));
             sound('tap');
-            request(event, { gameType: game.id, playerName: myName(), ...payload }, null);
+            const seats = most > 2 ? Number(picked('seats')) : undefined;
+            if (seats) store.set('seats', seats);
+            request(event, { gameType: game.id, playerName: myName(), seats, ...payload }, null);
         };
         openSheet(false, h('div', { class: 'sheet-game' },
             h('div', { class: `sheet-art tint-${game.category}` }, Art.game(game.id)),
@@ -163,16 +171,16 @@
                 ruleList(game),
                 !myName() && nameField('Optional. Saved on this device only.'),
                 h('div', { class: 'choices' },
+                    most > 2 && h('div', { class: 'choice-seats' }, h('b', {}, 'How many players?'), radios('seats', 'How many players', sizes.map((n) => [n, n]), size)),
                     h('div', { class: 'choice-bot' },
-                        h('div', { class: 'levels', role: 'radiogroup', 'aria-label': 'Computer difficulty' }, LEVELS.map(([id, label]) => (
-                            h('label', {}, h('input', { type: 'radio', name: 'level', value: id, checked: id === level }), label)))),
+                        radios('level', 'Computer difficulty', LEVELS, level),
                         h('button', { type: 'button', class: 'button primary', autofocus: true, onclick: () => {
                             store.set('level', chosen());
                             start('create_room', { bot: chosen() });
                         } }, 'Play the computer')),
                     h('div', { class: 'choice-row' },
-                        h('button', { type: 'button', class: 'button', onclick: () => start('create_room') }, 'Invite a friend'),
-                        h('button', { type: 'button', class: 'button', onclick: () => start('quick_match') }, 'Find an opponent'))))));
+                        h('button', { type: 'button', class: 'button', onclick: () => start('create_room') }, most > 2 ? 'Invite friends' : 'Invite a friend'),
+                        h('button', { type: 'button', class: 'button', onclick: () => start('quick_match') }, most > 2 ? 'Find players' : 'Find an opponent'))))));
     }
 
     function openRules() {
@@ -188,7 +196,7 @@
     }
 
     function confirmLeave() {
-        openSheet(true, h('div', { class: 'sheet-plain' }, h('h2', { id: 'sheet-title' }, 'Leave this game?'), h('p', { class: 'sheet-meta' }, `${names(1 - room.me)} will be told you left.`),
+        openSheet(true, h('div', { class: 'sheet-plain' }, h('h2', { id: 'sheet-title' }, 'Leave this game?'), h('p', { class: 'sheet-meta' }, many() ? 'A computer will play your cards so the others can finish. You cannot come back to this game.' : `${names(1 - room.me)} will be told you left.`),
             h('div', { class: 'sheet-actions' },
                 h('button', { type: 'button', class: 'button', onclick: closeSheet }, 'Keep playing'),
                 h('button', { type: 'button', class: 'button primary', onclick: () => { closeSheet(); leave(); } }, 'Leave'))));
@@ -242,9 +250,7 @@
         show('wait', game);
         put($('wait-art'), { class: `wait-art tint-${game.category}` });
         $('wait-art').replaceChildren(Art.game(game.id));
-        put($('wait-title'), { text: room.public ? `Finding you a ${game.label} opponent` : `${game.label} is ready` });
-        put($('wait-text'), { text: room.public ? 'You will start as soon as someone else picks this game.' : 'Send this code or link to the person you want to play.' });
-        put($('wait-status'), { text: room.public ? 'Looking' : 'Waiting for them to join' });
+        drawWait();
         $('wait-invite').hidden = room.public;
         if (room.public) return;
         put($('wait-code'), { 'aria-label': `Room code ${room.id.split('').join(' ')}` });
@@ -257,6 +263,24 @@
             if (!room || room.id !== id) return;
             $('wait-qr').append(QR.svg(inviteUrl()), h('p', {}, 'Scan with their phone'));
         }).catch(() => { /* the code and link still work */ });
+    }
+    // The part of the waiting room that changes as people come and go.
+    function drawWait() {
+        const { game, seats, joined } = room;
+        const big = seats > 2;
+        const host = room.me === 0;
+        const open = seats - joined;
+        put($('wait-title'), { text: room.public ? (big ? `Finding ${game.label} players` : `Finding you a ${game.label} opponent`) : big && !host ? `You are in for ${game.label}` : `${game.label} is ready` });
+        put($('wait-text'), { text: room.public ? (big ? 'You will start as soon as the table is full.' : 'You will start as soon as someone else picks this game.')
+            : big ? 'Send this code or link to everyone you want at the table.' : 'Send this code or link to the person you want to play.' });
+        put($('wait-status'), { text: big ? `Waiting for ${plural(open, 'more player')}${host ? '' : `. ${names(0)} can start sooner`}` : room.public ? 'Looking' : 'Waiting for them to join' });
+        $('wait-seats').hidden = !big;
+        $('wait-seats').replaceChildren(...(big ? room.names.map((name, i) => h('li', { class: i < joined ? null : 'open' },
+            h('span', { class: `piece p${i}`, 'aria-hidden': 'true' }), i >= joined ? 'Open seat' : i === room.me ? `${myName() || name} (you)` : name)) : []));
+        $('wait-start').hidden = !big || !host || joined < 2;
+        put($('wait-start'), { text: `Start with ${joined} players` });
+        $('wait-bot').hidden = big && !host;
+        put($('wait-bot'), { text: big ? (open === 1 ? 'Give the last seat to a computer' : 'Fill the empty seats with computers') : 'Play the computer instead' });
     }
     async function copyInvite() {
         try {
@@ -288,7 +312,13 @@
 
     // ---- the table ------------------------------------------------------------------
     const names = (i) => (room.names[i] || `Player ${i + 1}`);
-    const vsBot = () => Boolean(room && room.bots && room.bots[1 - room.me]);
+    // The others, in the order they play after you.
+    const rivals = () => room.names.map((_, k) => (room.me + k) % room.names.length).slice(1);
+    const many = () => Boolean(room) && room.names.length > 2;
+    const vsBot = () => Boolean(room && room.bots && rivals().every((i) => room.bots[i]));
+    // Two players wait for each other; a bigger table plays on.
+    const held = () => (many() ? 0 : room.away[rivals()[0]]);
+    const plateOf = (i) => (i === room.me ? $('plate-me') : $('rivals').children[rivals().indexOf(i)]);
     const isLive = () => Boolean(room && room.state && !room.state.isGameOver && !room.gone);
 
     function unmount() {
@@ -310,9 +340,12 @@
         const run = {};
         Object.assign(room, {
             id: data.roomId, me: data.playerIndex, names: data.names, bots: data.bots, game, run,
-            state: null, latest: data.initialState, over: false, gone: false, away: false, ready: [false, false], offer: null, scores: room.scores || [0, 0]
+            state: null, latest: data.initialState, over: false, gone: false, away: {}, ready: [], offer: null, scores: room.scores || []
         });
         show('table', game);
+        $('stage').inert = false;
+        $('table').classList.toggle('many', many());
+        $('rivals').replaceChildren(...rivals().map(() => h('section')));
         put($('table-name'), { text: game.label });
         drawPlates();
         drawDock();
@@ -343,14 +376,14 @@
         const me = room.me;
         const ctx = {
             me,
-            opp: 1 - me,
+            opp: rivals()[0],
             bot: vsBot(),
             who: (i) => (i === me ? 'You' : names(i)),
             name: (i) => names(i),
             // "You take" / "Domino takes"
             verb: (i, plain, third = `${plain}s`) => `${i === me ? 'You' : names(i)} ${i === me ? plain : third}`,
             send: (move) => { if (current()) socket.emit('make_move', { roomId: room.id, move }); },
-            canAct: () => current() && !room.away && room.state && !room.state.isGameOver
+            canAct: () => current() && !held() && room.state && !room.state.isGameOver
                 && (room.state.activePlayerIndex === null || room.state.activePlayerIndex === undefined || room.state.activePlayerIndex === me),
             toast, sound, buzz,
             reject: (text) => rejected(text),
@@ -394,26 +427,29 @@
     function drawStatus() {
         const { state, me, view } = room;
         if (room.gone || !state) return;
-        const opp = names(1 - me);
-        if (room.away) return status(`${opp} lost their connection. Holding their seat for ${room.away >= 90 ? plural(Math.round(room.away / 60), 'minute') : plural(room.away, 'second')}.`);
+        const turn = state.activePlayerIndex;
+        const opp = names(many() && turn !== null && turn !== undefined ? turn : rivals()[0]);
+        const wait = held();
+        if (wait) return status(`${opp} lost their connection. Holding their seat for ${wait >= 90 ? plural(Math.round(wait / 60), 'minute') : plural(wait, 'second')}.`);
         if (state.isGameOver) return status(`${resultTitle(state)}. ${view.summary ? view.summary(state) : ''}`, 'sr'); // the panel shows it, this announces it
+        if (many() && room.away[turn]) return status(`${opp} lost their connection. The game moves on when their time is up.`);
         const custom = view.status && view.status(state);
         if (custom) return status(...[].concat(custom));
         if (state.activePlayerIndex === me) return status('Your turn');
-        return status(vsBot() ? `${opp} is thinking` : `${opp}’s turn`);
+        return status((many() ? room.bots[turn] : vsBot()) ? `${opp} is thinking` : `${opp}’s turn`);
     }
 
     function drawPlates() {
         const { me, state, view, scores, bots } = room;
         const tally = state && view && view.tally ? view.tally(state) : null;
-        for (const i of [me, 1 - me]) {
+        for (const i of [me, ...rivals()]) {
             const mine = i === me;
-            const el = $(mine ? 'plate-me' : 'plate-opp');
+            const el = plateOf(i);
             if (!el.firstChild) {
                 el.append(h('span', { class: 'piece', 'aria-hidden': 'true' }), h('span', { class: 'plate-name' }), h('span', { class: 'plate-sub' }), h('span', { class: 'plate-tally' }));
             }
             const active = isLive() && state.activePlayerIndex === i;
-            put(el, { class: `plate p${i}${active ? ' active' : ''}${!mine && (room.away || room.gone) ? ' away' : ''}` });
+            put(el, { class: `plate p${i}${active ? ' active' : ''}${!mine && (room.away[i] || room.gone) ? ' away' : ''}`, 'aria-label': mine ? 'You' : names(i) });
             const [piece, name, sub, count] = el.children;
             put(piece, { class: `piece p${i}` });
             put(name, { text: room.gone && !mine ? 'Empty seat' : mine ? myName() || 'You' : names(i) });
@@ -443,7 +479,7 @@
 
     // ---- results --------------------------------------------------------------------
     const outcomeOf = (state) => (state.winner === 'draw' || state.winner === null ? 'd' : state.winner === room.me ? 'w' : 'l');
-    const resultTitle = (state) => ({ w: 'You win', l: `${names(1 - room.me)} wins`, d: 'It’s a draw' }[outcomeOf(state)]);
+    const resultTitle = (state) => ({ w: 'You win', l: `${names(state.winner)} wins`, d: 'It’s a draw' }[outcomeOf(state)]);
     function finish(state, fresh) {
         room.over = true;
         const outcome = outcomeOf(state);
@@ -471,19 +507,23 @@
             return;
         }
         if (room.over) {
-            const opp = names(1 - room.me);
+            const opp = names(rivals()[0]);
+            const people = rivals().filter((i) => !room.bots[i]);
+            const keen = people.filter((i) => room.ready[i]);
+            const slow = people.filter((i) => !room.ready[i]);
+            const who = (list) => (list.length === 1 ? names(list[0]) : `${list.length} players`);
             const text = room.view && room.view.summary ? room.view.summary(room.state) : '';
-            const [mine, theirs] = [room.ready[room.me], room.ready[1 - room.me] && !vsBot()];
+            const mine = Boolean(room.ready[room.me]);
             const offer = room.offer && (room.offer.mine
                 ? h('div', { class: 'offer' }, `Waiting for ${opp} to agree to ${room.offer.game.label}.`)
                 : h('div', { class: 'offer' }, `${opp} wants to play ${room.offer.game.label}.`,
                     h('button', { type: 'button', class: 'button primary', onclick: () => answer(true) }, `Play ${room.offer.game.label}`),
                     h('button', { type: 'button', class: 'button', onclick: () => answer(false) }, 'No thanks')));
             dock.replaceChildren(h('section', { class: `result${room.outcome === 'w' ? ' won' : ''}${dock.querySelector('.result') ? '' : ' fresh'}` },
-                h('h2', { text: resultTitle(room.state) }), h('p', { text: theirs && !mine ? `${opp} wants a rematch. ${text}` : text }),
+                h('h2', { text: resultTitle(room.state) }), h('p', { text: keen.length && !mine ? `${who(keen)} ${keen.length === 1 ? 'wants' : 'want'} a rematch. ${text}` : text }),
                 h('div', { class: 'result-actions' },
-                    h('button', { type: 'button', class: 'button primary', disabled: mine, onclick: () => { sound('tap'); socket.emit('play_again', { roomId: room.id }); } }, mine ? `Waiting for ${opp}` : 'Rematch'),
-                    h('button', { type: 'button', class: 'button', onclick: openPicker }, 'Another game')), offer));
+                    h('button', { type: 'button', class: 'button primary', disabled: mine, onclick: () => { sound('tap'); socket.emit('play_again', { roomId: room.id }); } }, mine ? `Waiting for ${slow.length ? who(slow) : opp}` : 'Rematch'),
+                    !many() && h('button', { type: 'button', class: 'button', onclick: openPicker }, 'Another game')), offer));
             return;
         }
         if (vsBot()) { dock.replaceChildren(); return; }
@@ -529,7 +569,7 @@
     // ---- server events ----------------------------------------------------------------
     function seat(d) {
         settle();
-        room = { id: d.roomId, me: d.playerIndex, names: d.names, game: byId.get(d.gameType), scores: d.scores || [0, 0], public: d.public, timers: [] };
+        room = { id: d.roomId, me: d.playerIndex, names: d.names, game: byId.get(d.gameType), scores: d.scores || [], public: d.public, joined: d.joined, seats: d.seats, away: {}, timers: [] };
         session.set({ roomId: d.roomId, token: d.token });
     }
     socket.on('room_created', (d) => {
@@ -539,15 +579,34 @@
         const id = d.roomId;
         setTimeout(() => { if (room && room.id === id && !room.run) openWait(); }, 60);
     });
-    socket.on('room_joined', (d) => { seat(d); closeSheet(); });
+    socket.on('room_joined', (d) => {
+        unmount();
+        seat(d);
+        closeSheet();
+        if (d.joined < d.seats) openWait(); // otherwise the game starts right away
+    });
     socket.on('room_rejoined', (d) => {
         const same = room && room.id === d.roomId;
-        if (same) Object.assign(room, { me: d.playerIndex, names: d.names, scores: d.scores });
-        else seat({ ...d, public: false });
+        if (same) Object.assign(room, { me: d.playerIndex, names: d.names, scores: d.scores, joined: d.joined, seats: d.seats });
+        else seat(d);
         session.set({ roomId: d.roomId, token: d.token });
         if (d.status === 'waiting') openWait();
     });
-    socket.on('player_joined', (d) => { if (room) room.names = d.names; });
+    socket.on('player_joined', (d) => {
+        if (!room) return;
+        Object.assign(room, { names: d.names, joined: d.joined, seats: d.seats });
+        if (!room.run && d.joined < d.seats && !$('wait').hidden) { drawWait(); sound('turn'); }
+    });
+    // Somebody left a bigger table and a computer plays on for them.
+    socket.on('seat_taken', (d) => {
+        if (!room || !room.run) return;
+        Object.assign(room, { names: d.names, bots: d.bots });
+        delete room.away[d.playerIndex];
+        toast(`${d.was} ${d.reason === 'left' ? 'left' : 'lost their connection'}. ${names(d.playerIndex)} plays on for them.`, 4000);
+        drawPlates();
+        drawStatus();
+        drawDock();
+    });
     socket.on('game_start', mount);
     socket.on('game_state', render);
     socket.on('score_update', (scores) => {
@@ -562,9 +621,13 @@
     });
     socket.on('player_left', (d) => {
         if (!room) return;
-        const who = names(1 - room.me);
-        Object.assign(room, { me: d.yourIndex, names: d.names, scores: d.scores, gone: who, over: false, away: false, offer: null });
-        if (!room.run) return;
+        const who = names(d.playerIndex);
+        Object.assign(room, { me: d.yourIndex, names: d.names, scores: d.scores, joined: d.joined, seats: d.seats, away: {}, offer: null });
+        if (!room.run) {
+            if (!$('wait').hidden) { drawWait(); toast(`${who} left`); }
+            return;
+        }
+        Object.assign(room, { gone: who, over: false });
         $('stage').inert = true;
         status('');
         drawClock(null);
@@ -573,13 +636,14 @@
     });
     socket.on('opponent_disconnected', (d) => {
         if (!room) return;
-        room.away = d.graceSeconds || 60;
+        room.away[d.playerIndex] = d.graceSeconds || 60;
         if (room.run) { drawStatus(); drawPlates(); }
     });
-    socket.on('opponent_reconnected', () => {
+    socket.on('opponent_reconnected', (d) => {
         if (!room) return;
-        room.away = false;
-        if (room.run) { drawStatus(); drawPlates(); toast(`${names(1 - room.me)} is back`); }
+        delete room.away[d.playerIndex];
+        Object.assign(room, { names: d.names, bots: d.bots });
+        if (room.run) { drawStatus(); drawPlates(); drawDock(); toast(`${names(d.playerIndex)} is back`); }
     });
     socket.on('proposal_sent', (d) => { if (room) { room.offer = { mine: true, game: byId.get(d.gameType) }; drawDock(); } });
     socket.on('game_proposed', (d) => { if (room) { room.offer = { mine: false, game: byId.get(d.gameType) }; sound('turn'); drawDock(); } });
@@ -591,7 +655,8 @@
     });
     socket.on('reaction', ({ from, id }) => {
         if (!room || !REACTIONS[id]) return;
-        const plate = $(from === room.me ? 'plate-me' : 'plate-opp');
+        const plate = room.run && plateOf(from);
+        if (!plate) return;
         plate.querySelectorAll('.bubble').forEach((b) => b.remove());
         const bubble = h('span', { class: 'bubble', text: REACTIONS[id] });
         plate.append(bubble);
@@ -705,8 +770,10 @@
     $('copy-link').addEventListener('click', copyInvite);
     $('share-link').addEventListener('click', () => navigator.share({ title: `Play ${room.game.label} with me`, url: inviteUrl() }).catch(() => {}));
     $('wait-cancel').addEventListener('click', leave);
+    $('wait-start').addEventListener('click', () => socket.emit('start_game', {}));
     $('wait-bot').addEventListener('click', () => {
         const { game } = room;
+        if (room.seats > 2) return void socket.emit('start_game', { bot: store.get('level', 'normal') });
         request('create_room', { gameType: game.id, playerName: myName(), bot: store.get('level', 'normal') }, null);
     });
 

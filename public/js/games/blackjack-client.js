@@ -1,10 +1,5 @@
 function initBlackjack(root, ctx) {
-    const { h, put, art, dots } = Kit;
-    const SUITS = {
-        '\u2660': ['spades', 'M12 2C8 7 3 9.500 3 14a4.500 4.500 0 0 0 8 2.800L9.500 22h5L13 16.800A4.500 4.500 0 0 0 21 14c0-4.500-5-7-9-12z'], '\u2665': ['hearts', 'M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2A5 5 0 0 1 22 8c0 4-3 7-10 13z'],
-        '\u2666': ['diamonds', 'M12 2l8 10-8 10-8-10z'], '\u2663': ['clubs', 'M12 2.500a4.700 4.700 0 0 0-4 7.200 4.700 4.700 0 1 0 3 7.600L9.500 22h5L13 17.300a4.700 4.700 0 1 0 3-7.600 4.700 4.700 0 0 0-4-7.200z']
-    };
-    const RANKS = { A: 'ace', K: 'king', Q: 'queen', J: 'jack' };
+    const { h, put, playing, cardName } = Kit;
     const hand = (title) => { const cards = h('div', { class: 'cards', role: 'img' }); const total = h('b', { class: 'hand-total' }); const note = h('span', { class: 'hand-note' }); return { cards, total, note, keys: [], el: h('section', { class: 'hand' }, h('h2', {}, title, total, note), cards) }; };
     const dealer = hand('Dealer');
     const hands = [];
@@ -25,13 +20,13 @@ function initBlackjack(root, ctx) {
         keys.forEach((key, i) => {
             if (target.keys[i] === key) return;
             const c = cards[i];
-            const el = c ? h('span', { class: `playing ${c.suit === '\u2665' || c.suit === '\u2666' ? 'red' : ''}` }, h('b', { text: c.rank }), art(`<path d="${SUITS[c.suit][1]}" fill="currentColor"/>`, 'suit', '0 0 24 24')) : h('span', { class: 'playing hidden-card' });
+            const el = c ? playing(c) : h('span', { class: 'playing hidden-card' });
             put(el, { css: { '--i': i } });
             if (target.cards.children[i]) target.cards.children[i].replaceWith(el); else target.cards.append(el);
         });
         while (target.cards.children.length > keys.length) target.cards.lastChild.remove();
         target.keys = keys;
-        put(target.cards, { css: { '--n': keys.length }, 'aria-label': `${cards.map((c) => `${RANKS[c.rank] || c.rank} of ${SUITS[c.suit][0]}`).join(', ')}${hidden ? ', one face down' : ''}` });
+        put(target.cards, { css: { '--n': keys.length }, 'aria-label': `${cards.map(cardName).join(', ')}${hidden ? ', one face down' : ''}` });
     }
     const OUTCOMES = { win: 'beats dealer', push: 'ties dealer', lose: 'loses to dealer', bust: 'bust' };
     return {

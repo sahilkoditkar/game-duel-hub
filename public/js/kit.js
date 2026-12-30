@@ -1,4 +1,4 @@
-// Small DOM toolkit shared by the shell and all 26 game clients.
+// Small DOM toolkit shared by the shell and every game client.
 (function (root) {
     const SVG = 'http://www.w3.org/2000/svg';
 
@@ -134,6 +134,20 @@
         };
     }
 
+    // A playing card. A joker has no suit; wild marks a card that counts as one.
+    const SUITS = {
+        '\u2660': ['spades', 'M12 2C8 7 3 9.500 3 14a4.500 4.500 0 0 0 8 2.800L9.500 22h5L13 16.800A4.500 4.500 0 0 0 21 14c0-4.500-5-7-9-12z'], '\u2665': ['hearts', 'M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2A5 5 0 0 1 22 8c0 4-3 7-10 13z'],
+        '\u2666': ['diamonds', 'M12 2l8 10-8 10-8-10z'], '\u2663': ['clubs', 'M12 2.500a4.700 4.700 0 0 0-4 7.200 4.700 4.700 0 1 0 3 7.600L9.500 22h5L13 17.300a4.700 4.700 0 1 0 3-7.600 4.700 4.700 0 0 0-4-7.200z']
+    };
+    const STAR = 'M12 2l3 6.700 7.300.700-5.500 4.900 1.600 7.200L12 17.700l-6.400 3.800 1.600-7.200L1.700 9.400 9 8.700z';
+    const FACES = { A: 'ace', K: 'king', Q: 'queen', J: 'jack' };
+    const cardName = (c) => (c.suit ? `${FACES[c.rank] || c.rank} of ${SUITS[c.suit][0]}` : 'joker');
+    function playing(c, { tag = 'span', wild = false, class: cls = '', ...props } = {}) {
+        const red = c.suit === '\u2665' || c.suit === '\u2666';
+        return h(tag, { class: `playing${red ? ' red' : ''}${c.suit ? '' : ' joker'}${wild ? ' wild' : ''}${cls ? ` ${cls}` : ''}`, 'aria-label': tag === 'button' ? cardName(c) + (wild && c.suit ? ', counts as a joker' : '') : null, ...props },
+            h('b', { text: c.suit ? c.rank : 'J' }), wild && c.suit && art(`<path d="${STAR}" fill="currentColor"/>`, 'wild-star', '0 0 24 24'), art(`<path d="${c.suit ? SUITS[c.suit][1] : STAR}" fill="currentColor"/>`, 'suit', '0 0 24 24'));
+    }
+
     // Restart a one-shot CSS animation class.
     function replay(el, name) {
         el.classList.remove(name);
@@ -199,5 +213,5 @@
         }
     }
 
-    root.Kit = { h, s, art, put, cell, grid, navigate, keyboard, QWERTY, die, replay, plural, dots, touchOnly, calm, store, sound, buzz };
+    root.Kit = { h, s, art, put, cell, grid, navigate, keyboard, QWERTY, die, playing, cardName, replay, plural, dots, touchOnly, calm, store, sound, buzz };
 })(window);

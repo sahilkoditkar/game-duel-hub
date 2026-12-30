@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Game Hub</title>
-<meta name="description" content="26 two-player games in your browser. Play a friend, a stranger or the computer.">
+<meta name="description" content="27 games in your browser. Play friends, strangers or the computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#FFCB2E" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2B2760" media="(prefers-color-scheme: dark)">
@@ -34,7 +34,7 @@
     </header>
     <div class="hero-body">
       <div class="hero-copy">
-        <h1>26 games for two players</h1>
+        <h1>27 games to play together</h1>
         <p>Send a friend a link, get matched with someone, or play the computer. No account needed.</p>
         <div class="hero-actions">
           <form id="join-form" class="join" novalidate>
@@ -67,6 +67,7 @@
     <div class="wait-art" id="wait-art" aria-hidden="true"></div>
     <h1 id="wait-title"></h1>
     <p id="wait-text"></p>
+    <ul class="wait-seats" id="wait-seats" hidden></ul>
     <div id="wait-invite">
       <p class="code" id="wait-code"></p>
       <div class="wait-actions">
@@ -77,6 +78,7 @@
     </div>
     <p class="wait-pulse" role="status"><i></i><i></i><i></i><span id="wait-status">Waiting for them to join</span></p>
     <div class="wait-actions">
+      <button type="button" class="button" id="wait-start" hidden></button>
       <button type="button" class="button quiet" id="wait-bot">Play the computer instead</button>
       <button type="button" class="button quiet" id="wait-cancel">Cancel</button>
     </div>
@@ -94,7 +96,7 @@
   </header>
   <section class="plate" id="plate-me" aria-label="You"></section>
   <div class="clock" id="clock"></div>
-  <section class="plate" id="plate-opp" aria-label="Opponent"></section>
+  <div class="rivals" id="rivals"></div>
   <p class="status" id="status" role="status"></p>
   <div class="stage" id="stage"></div>
   <div class="dock" id="dock"></div>
